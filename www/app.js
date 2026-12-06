@@ -11,6 +11,7 @@
     { titulo: "Psicotrading",                 link: "", locked: true }
   ];
 
+  window.ITMA_API = API; // lo usan las notificaciones de la app móvil
   const $ = id => document.getElementById(id);
   let clases = [];
   let token = "";          // sesión firmada por el servidor; la contraseña nunca se guarda

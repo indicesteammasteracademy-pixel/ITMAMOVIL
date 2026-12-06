@@ -22,7 +22,7 @@ App para alumnos. Es la misma plataforma de clases de la web ([ClasesITMA2](http
 | `www/menu-movil.js` | abre y cierra el menú, muestra nombre, correo y foto |
 | `www/mobile-mode.js` | oculta el acceso y los paneles del profesor |
 | `www/service-worker.js`, `www/manifest.webmanifest` | instalación como PWA |
-| `www/notificaciones.js` | notificaciones push (todavía **no** está activo) |
+| `www/notificaciones.js`, `www/firebase-config.js` | notificaciones push de señales |
 
 `app.js` sabe que está en la app porque `index.html` define `window.ITMA_MOBILE_APP = true`. Con eso oculta el acceso de profesor y avisa al menú quién está conectado (evento `itma:usuario`).
 
@@ -38,10 +38,10 @@ App para alumnos. Es la misma plataforma de clases de la web ([ClasesITMA2](http
 2. En este repositorio, abre **Actions → Sincronizar contenido web con ITMA móvil → Run workflow** (o espera a la del día siguiente).
 3. Si falla por compatibilidad, copia al `www/index.html` de la app los elementos que indica el error, desde el `index.html` de la web.
 
-## Pendiente: notificaciones push
+## Notificaciones push de señales
 
-`notificaciones.js` está listo, pero para activarlo falta:
-1. Agregar el plugin `@capacitor-firebase/messaging` a `package.json`.
-2. Agregar `google-services.json` de Firebase.
-3. Cargar `notificaciones.js` en `index.html`.
-4. Enviar el token de cada alumno al Apps Script para poder mandarle notificaciones.
+- El alumno las activa con el aviso que le aparece al entrar o desde el menú (🔔 *Notificaciones de señales*). Su celular queda registrado en el Apps Script con su sesión.
+- **Android (APK):** usa el plugin nativo `@capacitor-firebase/messaging`. Necesita el archivo `google-services.json` en la **raíz** de este repositorio; el flujo del APK lo copia solo.
+- **iPhone (PWA):** usa Firebase web dentro de `service-worker.js`. Funciona desde iOS 16.4 y solo si la app se agregó a la pantalla de inicio. Necesita los datos de `www/firebase-config.js`.
+- **El bot** pide la lista de celulares al Apps Script y envía con Firebase: ver `GUIA-BOT-NOTIFICACIONES.md`.
+- Al cerrar sesión, el celular deja de recibir. Si se borra al alumno, también.

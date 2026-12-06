@@ -6,5 +6,14 @@
   "server": {
     "androidScheme": "https",
     "url": "https://indicesteammasteracademy-pixel.github.io/ITMAMOVIL/"
+  },
+  "plugins": {
+    "FirebaseMessaging": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
   }
 }

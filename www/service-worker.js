@@ -1,6 +1,32 @@
+// Notificaciones push en iPhone (PWA) con la app cerrada: Firebase las muestra solo.
+// Si Firebase no carga (sin internet) la app sigue funcionando igual.
+try {
+  importScripts("./firebase-config.js");
+  const fb = self.ITMA_FIREBASE;
+  if (fb && fb.config && fb.config.apiKey && fb.config.apiKey.indexOf("PEGA") !== 0) {
+    importScripts(
+      "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js",
+      "https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"
+    );
+    firebase.initializeApp(fb.config);
+    firebase.messaging();
+  }
+} catch (e) {}
+
+// Al tocar una notificación se abre (o enfoca) la app
+self.addEventListener("notificationclick", event => {
+  const data = event.notification.data || {};
+  if (data.FCM_MSG) return; // Firebase ya maneja las suyas
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(lista => {
+    for (const c of lista) if ("focus" in c) return c.focus();
+    return self.clients.openWindow("./");
+  }));
+});
+
 // Caché de la estructura de la app (no guarda respuestas de la API ni de Drive).
 // La sincronización cambia este nombre en cada versión para limpiar la caché anterior.
-const CACHE_NAME = "itma-academy-shell-v5";
+const CACHE_NAME = "itma-academy-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,6 +36,8 @@ const APP_SHELL = [
   "./app.js",
   "./mobile-mode.js",
   "./menu-movil.js",
+  "./notificaciones.js",
+  "./firebase-config.js",
   "./manifest.webmanifest",
   "./fondo-trading.jpg",
   "./fondo-login-movil.jpg",
