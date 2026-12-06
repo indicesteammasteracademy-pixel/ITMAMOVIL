@@ -1,14 +1,14 @@
 name: Sincronizar contenido web con ITMA móvil
 
+# Copia de la web (ClasesITMA2) los archivos que comparten la web y la app:
+# app.js, styles.css y las imágenes de fondo. Corre una vez al día o cuando
+# la lances a mano desde Actions → "Run workflow".
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/sync-web-content.yml"
+  repository_dispatch:
+    types: [web-actualizada]
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "0 10 * * *" # 5:00 a. m. hora de Colombia
 
 permissions:
   contents: write
@@ -29,66 +29,33 @@ jobs:
       - name: Descargar versión web
         run: git clone --depth 1 https://github.com/indicesteammasteracademy-pixel/ClasesITMA2.git /tmp/itma-web
 
-      - name: Sincronizar páginas y estilos compartidos
+      - name: Copiar archivos compartidos
         run: |
           set -e
-          cp "/tmp/itma-web/clases2026.html" "www/clases2026.html"
-          cp "/tmp/itma-web/clases (1).html" "www/clases (1).html"
-          cp "/tmp/itma-web/clases (5).html" "www/clases (5).html"
-          cp "/tmp/itma-web/styles.css" "www/styles.css"
-          cp "/tmp/itma-web/ITMA_FONDO_TRADING.png" "www/ITMA_FONDO_TRADING.png"
-          cat >> "www/styles.css" <<'MOBILE_CSS'
+          W=/tmp/itma-web
+          for f in app.js styles.css fondo-trading.jpg logo-web.jpg; do
+            if [ -f "$W/$f" ]; then
+              cp "$W/$f" "www/$f"
+            else
+              echo "::warning::No existe $f en la web; se conserva la copia actual de la app."
+            fi
+          done
+          # Versión = commit de la web, para que los teléfonos descarguen los archivos nuevos
+          V=$(git -C "$W" rev-parse --short HEAD)
+          sed -i -E "s/(app\.js|styles\.css)\?v=[A-Za-z0-9]+/\1?v=$V/g" www/index.html
+          sed -i -E "s/itma-academy-shell-[A-Za-z0-9]+/itma-academy-shell-$V/" www/service-worker.js
 
-          /* Ajustes exclusivos de ITMA móvil */
-          .login-box { width:min(860px,100%); }
-          .menu-avatar { overflow:hidden; }
-          .menu-avatar img { width:100%; height:100%; display:block; object-fit:cover; border-radius:50%; }
-          .pfoto { display:flex; align-items:center; gap:14px; margin:4px 0 8px; }
-          .pf-avatar { width:88px; height:88px; flex:0 0 88px; border-radius:50%; overflow:hidden; display:grid; place-items:center; background:rgba(34,199,240,.14); border:2px solid var(--accent); color:var(--text); font-size:2rem; }
-          .pf-avatar img { width:100%; height:100%; object-fit:cover; }
-          .pf-avatar img[hidden], .pf-avatar span[hidden] { display:none; }
-          .pfoto-acciones { display:flex; flex-wrap:wrap; gap:8px; }
-          .pfoto-acciones .btn { font-size:.85rem; padding:8px 10px; }
-          @media (max-width:420px) { .pfoto { align-items:flex-start; } .pfoto-acciones { flex-direction:column; } }
-
-          /* ITMA móvil v31 — fondo a pantalla completa, mejor encuadre y panel translúcido */
-          @media (max-width:760px) {
-            .login::before {
-              inset: 0 !important;
-              height: auto !important;
-              background-position: center center !important;
-              background-size: cover !important;
-              animation: none !important;
-              opacity: 1 !important;
-              filter: saturate(1.22) contrast(1.10) brightness(1.08) !important;
-              transform: none !important;
-            }
-            .login::after {
-              background: linear-gradient(
-                180deg,
-                rgba(1,7,18,.08) 0%,
-                rgba(1,7,18,.16) 48%,
-                rgba(1,7,18,.34) 100%
-              ) !important;
-            }
-            .login-box {
-              background: rgba(3,12,28,.43) !important;
-              border-color: rgba(91,218,255,.42) !important;
-              backdrop-filter: blur(5px) !important;
-              -webkit-backdrop-filter: blur(5px) !important;
-            }
-          }
-          MOBILE_CSS
-          sed -i 's/styles\\.css?v=[0-9]*/styles.css?v=31/' www/index.html
+      - name: Verificar que app.js funcione con el index.html de la app
+        run: python .github/scripts/verificar-compatibilidad.py www/app.js www/index.html
 
       - name: Guardar cambios si existen
         run: |
           if git diff --quiet -- www/; then
-            echo "No hay cambios compartidos nuevos."
+            echo "No hay cambios nuevos en la web."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "www/clases2026.html" "www/clases (1).html" "www/clases (5).html" "www/styles.css" "www/index.html"
-          git commit -m "Sincronizar páginas y estilos web con ITMA móvil"
+          git add www/
+          git commit -m "Sincronizar archivos compartidos con la web"
           git push
