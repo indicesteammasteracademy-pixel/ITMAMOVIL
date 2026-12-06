@@ -111,7 +111,7 @@
     const p = document.createElement("span");
     p.textContent = cuerpo || "";
     v.appendChild(h); v.appendChild(p);
-    v.onclick = () => v.remove();
+    v.onclick = () => { v.remove(); document.dispatchEvent(new Event("itma:abrir-senales")); };
     document.body.appendChild(v);
     setTimeout(() => v.classList.add("visible"), 10);
     setTimeout(() => { v.classList.remove("visible"); setTimeout(() => v.remove(), 400); }, 7000);
@@ -137,6 +137,7 @@
     webMessaging.onMessage(m => {
       const n = (m && m.notification) || {};
       toast(n.title, n.body);
+      document.dispatchEvent(new Event("itma:senal-recibida"));
     });
     return webMessaging;
   }
@@ -161,6 +162,11 @@
     await nativePlugin.addListener("notificationReceived", e => {
       const n = (e && e.notification) || {};
       toast(n.title, n.body); // con la app abierta Android no muestra la notificación del sistema
+      document.dispatchEvent(new Event("itma:senal-recibida"));
+    });
+    // Tocó la notificación con la app cerrada o en segundo plano: abre el chat de señales
+    await nativePlugin.addListener("notificationActionPerformed", () => {
+      document.dispatchEvent(new Event("itma:abrir-senales"));
     });
     return nativePlugin;
   }

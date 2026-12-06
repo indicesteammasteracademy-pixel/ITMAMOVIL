@@ -1,60 +1,80 @@
-# Guía para el bot: enviar señales a la app (notificaciones push)
+# Guía para el bot: señales en la app (chat + notificaciones)
 
-La app y el Apps Script ya están listos. Al bot solo le faltan dos cosas: **pedir la lista de celulares** y **enviar la señal con Firebase**.
+La app y el Apps Script ya están listos. **Por cada señal, el bot hace UNA petición** al Apps Script, además de mandarla a Telegram. El Apps Script la guarda en el chat de la app y envía la notificación a todos los alumnos.
+
+El bot **no necesita Firebase**: ni la librería, ni la clave privada. Eso ya lo tiene el Apps Script.
 
 ## Lo que necesita el bot
 
 | Dato | De dónde sale |
 |---|---|
-| Clave de cuenta de servicio (`.json`) | Firebase → ⚙️ Configuración del proyecto → **Cuentas de servicio** → *Generar nueva clave privada*. **Privada: no va a GitHub ni a ningún chat.** |
 | URL del Apps Script | La misma `/exec` de la plataforma (constante `API` en `app.js`) |
-| `BOT_SECRET` | La misma clave que se puso en Apps Script → Propiedades del script → `BOT_SECRET` (mínimo 24 caracteres) |
-| Librería | `pip install firebase-admin` |
+| `BOT_SECRET` | En Apps Script: elegir la función **mostrarBotSecret** → ▶ Ejecutar → copiarla del registro. **Es privada.** |
 
-## 1. Pedir la lista de celulares
+## La petición
 
-`POST` a la URL del Apps Script, con este cuerpo JSON:
+`POST` a la URL del Apps Script con este cuerpo JSON:
 
 ```json
-{ "action": "pushTokens", "botSecret": "<BOT_SECRET>" }
+{
+  "action": "senalPublicar",
+  "botSecret": "<BOT_SECRET>",
+  "notificar": true,
+  "senal": {
+    "simbolo": "B 500 Idx.",
+    "accion": "COMPRA",
+    "entrada": "6032.5250",
+    "sl": "6007.5250",
+    "tp": "ABIERTO SEGÚN GESTIÓN",
+    "fuerza": "1.21/1.20",
+    "mercado": "Sintéticos",
+    "hora": "2026-12-06 11:50:13 UTC"
+  }
+}
 ```
 
-Respuesta: `{ "tokens": ["...", "..."] }`. Trae solo celulares de **alumnos que siguen registrados** y que activaron las notificaciones. Si un alumno se borra o cierra sesión, su celular sale de la lista.
+Respuesta: `{ "ok": true, "id": 15, "push": { "enviados": 42, "total": 45, "borrados": 3 } }`.
 
-> Apps Script responde con una redirección (302). `requests` y `urllib` la siguen solas.
-> No hace falta pedir la lista en cada señal: con guardarla unos 10 minutos alcanza.
+- **`notificar: true`** hace que el Apps Script mande la notificación. Llega así:
+  **⚡ B 500 Idx. · COMPRA** / *Entrada 6032.5250 · SL 6007.5250 · Fuerza 1.21/1.20*
+  Al tocarla se abre el chat de señales. Los celulares que ya no existen se borran solos.
+- Son los mismos datos que manda a Telegram. **Envía los precios como texto** (`"6032.5250"`) para que no se pierdan los ceros del final.
+- `accion`: `COMPRA` sale en verde y `VENTA` en rojo. `mercado`: `Sintéticos` u `Oro`.
+- `fuerza` con formato `"1.21/1.20"` dibuja la barrita.
+- `hora` va en UTC; la app la muestra en hora de Colombia. Si no se manda, se usa la hora de llegada.
+- Un mensaje que no es señal (un resumen o un aviso) se manda solo con `"texto"` (admite saltos de línea), sin `simbolo`.
 
-## 2. Enviar la señal
+Apps Script responde con una redirección (302): `requests` y `urllib` la siguen solas.
 
-Con `firebase_admin.messaging.send_each_for_multicast`, en lotes de máximo **500** tokens. Formato recomendado:
+### Ejemplo en Python
 
 ```python
-messaging.MulticastMessage(
-    tokens=lote,
-    notification=messaging.Notification(title="📈 Boom 1000 · COMPRA", body="Entrada 12450.5 · SL 12430 · TP 12490"),
-    android=messaging.AndroidConfig(priority="high", ttl=900),                    # 15 min: después ya no sirve
-    webpush=messaging.WebpushConfig(
-        headers={"Urgency": "high", "TTL": "900"},
-        fcm_options=messaging.WebpushFCMOptions(link="https://indicesteammasteracademy-pixel.github.io/ITMAMOVIL/"),
-    ),
-)
+import requests
+
+APPS_SCRIPT_URL = "https://script.google.com/macros/s/.../exec"
+BOT_SECRET = "..."  # mejor leerlo de una variable de entorno o un archivo que no se suba a GitHub
+
+def enviar_a_app(senal: dict) -> None:
+    """Publica la señal en el chat de la app y notifica a los alumnos. Nunca detiene al bot."""
+    try:
+        r = requests.post(APPS_SCRIPT_URL, json={
+            "action": "senalPublicar", "botSecret": BOT_SECRET, "notificar": True, "senal": senal,
+        }, timeout=30)
+        print("App ITMA:", r.json())
+    except Exception as e:
+        print("App ITMA: no se pudo enviar:", e)  # Telegram sigue igual
 ```
 
-- Tiene que llevar **`notification`** (título y texto). Así el teléfono la muestra solo, aunque la app esté cerrada. En iPhone es obligatorio.
-- El **TTL de 900 s** evita que una señal vieja llegue horas después a un celular que estaba apagado.
+Llámala justo después de enviar a Telegram, con los mismos datos.
 
-## 3. Avisar qué celulares ya no sirven
+## Lo que el bot NO tiene que hacer
 
-En la respuesta de Firebase, los envíos que fallen con `UnregisteredError` (app desinstalada o token vencido) se reportan así:
+- **El mensaje fijado** lo escriben los administradores desde el panel de la web.
+- **Los mensajes de los administradores**: los escriben desde la app (alumnos con rol admin) o desde el panel de la web, y también notifican.
+- **Borrar una señal equivocada**: los administradores lo hacen con la 🗑 del chat o desde el panel.
 
-```json
-{ "action": "pushInvalidos", "botSecret": "<BOT_SECRET>", "tokens": ["...", "..."] }
-```
+## Para tener en cuenta
 
-El Apps Script los borra y ya no vuelven a salir en la lista.
-
-## Recomendaciones
-
-- Envuelve el envío a la app en `try/except` para que, si falla Firebase o internet, **Telegram siga funcionando igual**.
-- Las notificaciones salen solo mientras el bot esté prendido.
-- Para probar: activa las notificaciones en tu celular desde el menú de la app (🔔 *Notificaciones de señales*), pide la lista y envía una señal de prueba.
+- El chat guarda las **últimas 100** publicaciones.
+- Las señales caducan a los **15 minutos**: un celular que estaba apagado no recibe una señal vieja horas después.
+- Las señales solo salen mientras el bot esté prendido.

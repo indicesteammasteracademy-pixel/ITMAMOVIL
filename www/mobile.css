@@ -375,6 +375,7 @@ select {
 #panelAlumnos,
 #panelActividad,
 #panelCorreo,
+#panelSenales,
 #admin,
 #lprof {
   display: none !important;

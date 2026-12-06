@@ -23,6 +23,7 @@ App para alumnos. Es la misma plataforma de clases de la web ([ClasesITMA2](http
 | `www/mobile-mode.js` | oculta el acceso y los paneles del profesor |
 | `www/service-worker.js`, `www/manifest.webmanifest` | instalación como PWA |
 | `www/notificaciones.js`, `www/firebase-config.js` | notificaciones push de señales |
+| `www/senales.js`, `www/senales.css`, `www/bot-avatar.jpg` | chat de señales del bot (como el canal de Telegram) |
 
 `app.js` sabe que está en la app porque `index.html` define `window.ITMA_MOBILE_APP = true`. Con eso oculta el acceso de profesor y avisa al menú quién está conectado (evento `itma:usuario`).
 
@@ -43,5 +44,14 @@ App para alumnos. Es la misma plataforma de clases de la web ([ClasesITMA2](http
 - El alumno las activa con el aviso que le aparece al entrar o desde el menú (🔔 *Notificaciones de señales*). Su celular queda registrado en el Apps Script con su sesión.
 - **Android (APK):** usa el plugin nativo `@capacitor-firebase/messaging`. Necesita el archivo `google-services.json` en la **raíz** de este repositorio; el flujo del APK lo copia solo.
 - **iPhone (PWA):** usa Firebase web dentro de `service-worker.js`. Funciona desde iOS 16.4 y solo si la app se agregó a la pantalla de inicio. Necesita los datos de `www/firebase-config.js`.
-- **El bot** pide la lista de celulares al Apps Script y envía con Firebase: ver `GUIA-BOT-NOTIFICACIONES.md`.
+- **El bot** publica con una sola petición al Apps Script (`senalPublicar` con `notificar: true`) y el Apps Script envía la notificación: ver `GUIA-BOT-NOTIFICACIONES.md`.
 - Al cerrar sesión, el celular deja de recibir. Si se borra al alumno, también.
+
+## Chat de señales
+
+- Se abre desde el menú lateral (📈 *Señales en vivo*, con contador de señales sin leer) o al tocar una notificación (`#senales`).
+- Muestra las últimas 100 señales que el bot publica con `senalPublicar` (ver `GUIA-BOT-NOTIFICACIONES.md`), con la hora de Colombia.
+- El mensaje fijado se edita en la web: panel del profesor → *Canal de señales · mensaje fijado*.
+- Publican el bot y los administradores (alumnos con rol admin desde la app, y el profesor desde el panel de la web). Los administradores también pueden borrar mensajes con 🗑. Los demás alumnos solo leen.
+- Las notificaciones las envía el Apps Script con la cuenta de servicio de Firebase guardada con `guardarCuentaServicio`.
+- Se actualiza cada 15 s con el chat abierto y cada minuto con el chat cerrado (para el contador).

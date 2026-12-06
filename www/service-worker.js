@@ -20,13 +20,13 @@ self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(lista => {
     for (const c of lista) if ("focus" in c) return c.focus();
-    return self.clients.openWindow("./");
+    return self.clients.openWindow("./#senales");
   }));
 });
 
 // Caché de la estructura de la app (no guarda respuestas de la API ni de Drive).
 // La sincronización cambia este nombre en cada versión para limpiar la caché anterior.
-const CACHE_NAME = "itma-academy-shell-v6";
+const CACHE_NAME = "itma-academy-shell-v7";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -37,6 +37,9 @@ const APP_SHELL = [
   "./mobile-mode.js",
   "./menu-movil.js",
   "./notificaciones.js",
+  "./senales.js",
+  "./senales.css",
+  "./bot-avatar.jpg",
   "./firebase-config.js",
   "./manifest.webmanifest",
   "./fondo-trading.jpg",
