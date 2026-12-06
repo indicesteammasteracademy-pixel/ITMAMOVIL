@@ -1,19 +1,27 @@
-const CACHE_NAME = "itma-academy-shell-v4";
+// Caché de la estructura de la app (no guarda respuestas de la API ni de Drive).
+// La sincronización cambia este nombre en cada versión para limpiar la caché anterior.
+const CACHE_NAME = "itma-academy-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./mobile.css",
+  "./mobile-extra.css",
   "./app.js",
   "./mobile-mode.js",
+  "./menu-movil.js",
   "./manifest.webmanifest",
+  "./fondo-trading.jpg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  // Si falta un archivo, se guardan los demás en vez de fallar la instalación completa
+  event.waitUntil(caches.open(CACHE_NAME).then(cache =>
+    Promise.allSettled(APP_SHELL.map(url => cache.add(url)))
+  ));
   self.skipWaiting();
 });
 
@@ -28,9 +36,10 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Do not intercept APIs, Drive, media, or non-GET requests.
+  // No intercepta la API, Drive, videos ni peticiones que no sean GET.
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
 
+  // Primero la red (siempre la versión más nueva); sin internet, la copia guardada.
   event.respondWith(
     fetch(new Request(request, { cache: "no-store" })).then(response => {
       if (response && response.ok) {
@@ -38,6 +47,7 @@ self.addEventListener("fetch", event => {
         caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
       }
       return response;
-    }).catch(() => caches.match(request).then(cached => cached || caches.match("./index.html")))
+    }).catch(() => caches.match(request, { ignoreSearch: true })
+      .then(cached => cached || caches.match("./index.html")))
   );
 });

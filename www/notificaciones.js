@@ -1,3 +1,6 @@
+/* Notificaciones push (Firebase). OJO: este archivo todavía no se carga en index.html
+   y falta el plugin @capacitor-firebase/messaging + google-services.json.
+   Queda listo para cuando se activen las notificaciones. */
 
 (function () {
   "use strict";
@@ -30,13 +33,11 @@
       const anterior = localStorage.getItem("itma_fcm_token");
 
       localStorage.setItem("itma_fcm_token", token);
-      console.log("ITMA TOKEN FCM:", token);
 
-      // Mostrar el token solamente cuando sea nuevo.
-      // Es una ayuda temporal para la primera prueba.
-      if (token !== anterior) {
-        window.prompt("Copia tu token FCM y guárdalo para entregarlo al CEO:", token);
-      }
+      // El token queda en el registro (console) para pruebas. Ya no se muestra
+      // en una ventana al alumno. Pendiente: enviarlo al Apps Script para poder
+      // mandar notificaciones a cada alumno.
+      if (token !== anterior) console.log("ITMA: token FCM nuevo.");
     }
 
     try {

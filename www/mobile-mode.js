@@ -2,7 +2,7 @@
 (() => {
   if (!window.ITMA_MOBILE_APP) return;
   const ocultar = () => {
-    ["admin", "lprof", "panel", "panelAlumnos", "panelActividad"].forEach(id => {
+    ["admin", "lprof", "panel", "panelAlumnos", "panelActividad", "panelCorreo"].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.setProperty("display", "none", "important");
     });

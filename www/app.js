@@ -1,5 +1,5 @@
   // =====================================================
-  //  1) Pega aquí la URL de tu Apps Script (termina en /exec)
+  //  URL del Apps Script (termina en /exec)
   //  Mientras no la pongas, se muestran las clases de ejemplo de BASE.
   // =====================================================
   const API = "https://script.google.com/macros/s/AKfycbxSyX9kdV0QF7oIuBAJk4jdSbm-7bOXDoNzJ8JkYaJfxz0EC80rBV7Szd0idy_7L_wk/exec";
@@ -13,19 +13,42 @@
 
   const $ = id => document.getElementById(id);
   let clases = [];
-  let clave = "";   // solo en memoria; el servidor es quien verifica la clave
-  let alumno = null; // {email, code, nombre, foto} del alumno que entró
-  let pfFoto; // undefined=no cambiar; ""=quitar; data URL=actualizar
-  let adminRol = false; // el alumno que entró es administrador
-  let vistos = new Set(); // IDs de las clases que el alumno ya vio
+  let token = "";          // sesión firmada por el servidor; la contraseña nunca se guarda
+  let rol = "";            // "alumno" o "prof" (profesor principal)
+  let alumno = null;       // {email, nombre, foto} del alumno que entró
+  let adminRol = false;    // el alumno que entró tiene rol de administrador
+  let vistaAdmin = false;  // un alumno administrador está viendo el panel
+  let modoProf = false;    // el formulario de entrada está en modo "Soy profesor"
+  let cambio = null;       // {email, code}: solo en memoria mientras cambia la clave temporal
+  let vistos = new Set();  // IDs de las clases que el alumno ya vio
   let modulos = ["Clases"]; // nombres de los módulos (carpetas de Drive)
   let modAreas = [0];       // a qué área pertenece cada módulo
   let areas = ["Clases"];   // nombres de las áreas (pestañas)
   let areaActual = 0;
   let materiales = [];      // PDFs
   try { areaActual = Number(localStorage.getItem("itma_area")) || 0; } catch (e) {}
-  try { alumno = JSON.parse(localStorage.getItem("itma_alumno") || "null"); } catch (e) {}
-  try { clave = localStorage.getItem("itma_clave") || ""; } catch (e) {}
+  // La versión anterior guardaba la contraseña en el navegador: se borra.
+  try { localStorage.removeItem("itma_clave"); localStorage.removeItem("itma_alumno"); } catch (e) {}
+  try {
+    token = localStorage.getItem("itma_token") || "";
+    const p = JSON.parse(localStorage.getItem("itma_perfil") || "null");
+    if (p) { rol = p.rol || ""; alumno = p.alumno || null; }
+  } catch (e) {}
+
+  // ¿Se está viendo la plataforma como profesor o administrador?
+  const modoAdmin = () => rol === "prof" || (adminRol && vistaAdmin);
+  const esPrincipal = () => rol === "prof";
+
+  // Mismas reglas que el servidor
+  function errorClave(c) {
+    if (c.length < 12) return "La contraseña debe tener mínimo 12 caracteres.";
+    if (c.length > 128) return "La contraseña no puede superar 128 caracteres.";
+    if (c !== c.trim()) return "No uses espacios al inicio o al final.";
+    if (!/[A-Z]/.test(c) || !/[a-z]/.test(c) || !/[0-9]/.test(c) || !/[^A-Za-z0-9]/.test(c)) {
+      return "Incluye mayúscula, minúscula, número y carácter especial.";
+    }
+    return "";
+  }
 
   function idDeDrive(link) {
     if (!link) return "";
@@ -36,10 +59,19 @@
   const hayAPI = () => API.indexOf("http") === 0;
 
   async function post(body) {
-    // Un alumno administrador se identifica con su correo y código (rolEmail / rolCode), sin clave de profesor
-    const rol = (clave === "@rol" && alumno) ? { rolEmail: alumno.email, rolCode: alumno.code } : {};
-    const r = await fetch(API, { method: "POST", body: JSON.stringify({ password: clave === "@rol" ? "" : clave, ...rol, ...body }) });
-    return r.json();
+    const r = await fetch(API, { method: "POST", body: JSON.stringify({ ...body, token, vistaAdmin }) });
+    const j = await r.json();
+    if (j && j.sesion && token) cerrarSesion(j.error); // token vencido o revocado
+    return j;
+  }
+
+  function guardarSesion() {
+    try {
+      localStorage.setItem("itma_token", token);
+      localStorage.setItem("itma_perfil", JSON.stringify({
+        rol, alumno: alumno ? { email: alumno.email, nombre: alumno.nombre } : null
+      }));
+    } catch (e) {}
   }
 
   let tOcultar = null;
@@ -60,44 +92,112 @@
     l.classList.add("saliendo");
     tOcultar = setTimeout(() => l.classList.remove("show", "saliendo"), 450);
   }
-  function actualizarAvatarMenu() {
-    const avatar = $("menuAvatar");
-    if (!avatar) return;
-    avatar.replaceChildren();
-    if (alumno && alumno.foto) {
-      const img = document.createElement("img");
-      img.src = alumno.foto;
-      img.alt = "Foto de perfil";
-      avatar.appendChild(img);
-    } else avatar.textContent = "👤";
+  function avatarEl(nombre, foto) {
+    const a = document.createElement("span");
+    a.className = "avatar";
+    if (foto) {
+      const i = document.createElement("img");
+      i.src = foto;
+      i.alt = "";
+      a.appendChild(i);
+    } else {
+      a.textContent = ((nombre || "?").trim().charAt(0) || "?").toUpperCase();
+    }
+    return a;
   }
 
   function actualizarQuien() {
     const q = $("quien");
     let nombre = "";
-    if (clave === "@rol" && alumno) nombre = (alumno.nombre || alumno.email) + " · Admin";
-    else if (clave) nombre = "Profesor";
-    else if (alumno) nombre = alumno.nombre || alumno.email;
-    q.textContent = nombre ? "👤 " + nombre + (clave ? "" : "  ✎") : "";
-    q.disabled = !!clave;
+    let conAvatar = false;
+    if (rol === "prof") nombre = "Profesor";
+    else if (alumno) { nombre = (alumno.nombre || alumno.email) + (vistaAdmin ? " · Admin" : ""); conAvatar = true; }
+    q.innerHTML = "";
+    if (nombre) {
+      if (conAvatar) q.appendChild(avatarEl(alumno.nombre || alumno.email, alumno.foto || ""));
+      const t = document.createElement("span");
+      t.className = "qn";
+      t.textContent = nombre + (modoAdmin() ? "" : "  ✎");
+      q.appendChild(t);
+    }
+    q.disabled = modoAdmin();
     q.style.display = nombre ? "" : "none";
-    actualizarAvatarMenu();
+    // Aviso para la app móvil (menú lateral): quién está conectado
+    try {
+      document.dispatchEvent(new CustomEvent("itma:usuario", { detail: {
+        conectado: !!nombre,
+        nombre: rol === "prof" ? "Profesor" : (alumno ? (alumno.nombre || alumno.email) : ""),
+        email: alumno ? alumno.email : "",
+        foto: alumno ? (alumno.foto || "") : ""
+      } }));
+    } catch (e) {}
+  }
+
+  const PANELES = ["panel", "panelAlumnos", "panelActividad", "panelCorreo"];
+
+  // Formulario de entrada: alumno (correo + contraseña) o profesor (solo clave)
+  function modoLogin(prof) {
+    modoProf = prof;
+    cambio = null;
+    $("campoEmail").style.display = prof ? "none" : "";
+    $("lcodeLabel").textContent = prof ? "Clave de profesor" : "Contraseña";
+    $("lcode").value = "";
+    document.querySelector("#login .lhead p").textContent = prof
+      ? "Acceso del profesor principal."
+      : "Ingresa con el correo con el que te registraron y tu contraseña.";
+    $("lprof").textContent = prof ? "Soy alumno" : "Soy profesor";
+    $("lform").style.display = "grid";
+    $("primerCambio").style.display = "none";
+    $("lerr").textContent = "";
+    ajustarAdminBtn();
   }
 
   function cerrarSesion(msg) {
-    alumno = null;
-    adminRol = false;
-    clave = "";
-    try { localStorage.removeItem("itma_alumno"); localStorage.removeItem("itma_clave"); } catch (e) {}
+    token = ""; rol = ""; alumno = null; adminRol = false; vistaAdmin = false;
+    try { localStorage.removeItem("itma_token"); localStorage.removeItem("itma_perfil"); } catch (e) {}
     clases = [];
+    materiales = [];
+    vistos = new Set();
+    modoLogin(false);
     $("salir").style.display = "none";
-    ajustarAdminBtn();
-    $("panel").classList.remove("show");
-    $("panelAlumnos").classList.remove("show");
-    $("panelActividad").classList.remove("show");
+    PANELES.forEach(id => $(id).classList.remove("show"));
+    inicio();
     actualizarQuien();
-    dibujar();
     mostrarLogin(msg);
+  }
+
+  // Aplica lo que devuelve el servidor al entrar o al recargar
+  function aplicarDatos(r) {
+    if (r.token) token = r.token;
+    rol = r.rol || rol;
+    adminRol = !!r.admin;
+    if (!adminRol) vistaAdmin = false;
+    if (rol === "alumno") {
+      alumno = { email: r.email, nombre: r.nombre || "", foto: r.foto || "" };
+      vistos = new Set(r.vistos || []);
+    } else {
+      alumno = null;
+      vistos = new Set();
+    }
+    guardarSesion();
+    modulos = (r.modulos && r.modulos.length) ? r.modulos : ["Clases"];
+    areas = (r.areas && r.areas.length) ? r.areas : ["Clases"];
+    modAreas = r.modAreas || modulos.map(() => 0);
+    if (areaActual >= areas.length) areaActual = 0;
+    const lista = r.clases || [];
+    clases = lista.filter(x => x.tipo !== "pdf")
+      .map(x => ({ titulo: x.title, id: x.id, locked: x.locked, mod: x.mod || 0 }));
+    materiales = lista.filter(x => x.tipo === "pdf")
+      .map(x => ({ titulo: x.title, id: x.id, locked: x.locked, mod: x.mod || 0, tipo: "pdf" }));
+    fillModulos();
+    $("nota").textContent = "";
+    ocultarLogin();
+    $("salir").style.display = "inline-block";
+    actualizarQuien();
+    PANELES.forEach(id => $(id).classList.toggle("show", modoAdmin()));
+    if (modoAdmin()) cargarAlumnos();
+    ajustarAdminBtn();
+    dibujar();
   }
 
   async function cargar() {
@@ -110,69 +210,85 @@
       dibujar();
       return;
     }
-    if (!clave && !alumno) { mostrarLogin(); return; }
+    if (!token) { mostrarLogin(); return; }
     try {
-      const r = clave ? await post({ action: "adminList" })
-                      : await post({ action: "login", email: alumno.email, code: alumno.code });
-      if (r.error) { cerrarSesion(r.error); return; }
-      const lista = Array.isArray(r) ? r : r.clases;
-      vistos = new Set(Array.isArray(r) ? [] : (r.vistos || []));
-      if (!clave && alumno && !Array.isArray(r) && r.nombre !== undefined) {
-        alumno.nombre = r.nombre || "";
-        if (r.foto !== undefined) alumno.foto = r.foto || "";
-        try { localStorage.setItem("itma_alumno", JSON.stringify({ email: alumno.email, code: alumno.code, nombre: alumno.nombre })); } catch (e) {}
-      }
-      if (!Array.isArray(r) && r.admin !== undefined) adminRol = !!r.admin;
-      modulos = (!Array.isArray(r) && r.modulos && r.modulos.length) ? r.modulos : ["Clases"];
-      areas = (!Array.isArray(r) && r.areas && r.areas.length) ? r.areas : ["Clases"];
-      modAreas = (!Array.isArray(r) && r.modAreas) ? r.modAreas : modulos.map(() => 0);
-      if (areaActual >= areas.length) areaActual = 0;
-      clases = lista.filter(x => x.tipo !== "pdf")
-        .map(x => ({ titulo: x.title, id: x.id, locked: x.locked, mod: x.mod || 0 }));
-      materiales = lista.filter(x => x.tipo === "pdf")
-        .map(x => ({ titulo: x.title, id: x.id, locked: x.locked, mod: x.mod || 0, tipo: "pdf" }));
-      fillModulos();
-      $("nota").textContent = "";
-      ocultarLogin();
-      $("salir").style.display = "inline-block";
-      actualizarQuien();
-      if (clave) {
-        $("panel").classList.add("show");
-        $("panelAlumnos").classList.add("show");
-        $("panelActividad").classList.add("show");
-        cargarAlumnos();
-      } else {
-        $("panel").classList.remove("show");
-        $("panelAlumnos").classList.remove("show");
-        $("panelActividad").classList.remove("show");
-      }
-      ajustarAdminBtn();
+      const r = await post({ action: "datos" });
+      if (r.error) { if (!r.sesion) cerrarSesion(r.error); return; }
+      aplicarDatos(r);
     } catch (e) {
-      clases = [];
-      $("nota").textContent = "No se pudo conectar con Drive (" + e.message + ").";
-      if (!clave && alumno) $("nota").textContent = "No se pudo conectar. Revisa tu internet y recarga la página.";
+      $("nota").textContent = "No se pudo conectar. Revisa tu internet y recarga la página.";
+      dibujar();
     }
-    dibujar();
   }
 
-  // ---------- Entrada de alumnos ----------
+  // ---------- Entrada (alumno o profesor) ----------
   $("lok").onclick = async () => {
     const email = $("lemail").value.trim().toLowerCase();
     const code = $("lcode").value.trim();
-    if (!email || !code) { $("lerr").textContent = "Escribe tu correo y tu código."; return; }
+    if (modoProf ? !code : (!email || !code)) {
+      $("lerr").textContent = modoProf ? "Escribe la clave de profesor." : "Escribe tu correo y tu contraseña.";
+      return;
+    }
+    if (!hayAPI()) { $("lerr").textContent = "Falta conectar la página con el Apps Script (variable API)."; return; }
     $("lok").disabled = true;
     $("lok").classList.add("cargando");
     $("lerr").textContent = "";
-    alumno = { email, code };
-    await cargar();
-    $("lok").disabled = false;
-    $("lok").classList.remove("cargando");
-    if (alumno) {
-      try { localStorage.setItem("itma_alumno", JSON.stringify({ email: alumno.email, code: alumno.code, nombre: alumno.nombre })); } catch (e) {}
+    try {
+      const r = modoProf ? await post({ action: "profLogin", password: code })
+                         : await post({ action: "login", email, code });
+      if (r.error) { mostrarLogin(r.error); return; }
+      $("lcode").value = "";
+      if (r.debeCambiarClave) {
+        cambio = { email, code };
+        $("lform").style.display = "none";
+        $("primerCambio").style.display = "grid";
+        document.querySelector("#login .lhead p").textContent = "Por seguridad, crea una nueva contraseña para continuar.";
+        $("nuevaClave").focus();
+        return;
+      }
+      if (modoProf) {
+        modoProf = false;
+        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+      }
+      aplicarDatos(r);
+    } catch (e) {
+      mostrarLogin("No se pudo conectar. Revisa tu internet e inténtalo de nuevo.");
+    } finally {
+      $("lok").disabled = false;
+      $("lok").classList.remove("cargando");
     }
-    if (alumno) $("lcode").value = "";
   };
   $("lcode").onkeydown = e => { if (e.key === "Enter") $("lok").click(); };
+
+  // Primer ingreso: reemplaza la contraseña temporal antes de mostrar las clases.
+  $("guardarClaveInicial").onclick = async () => {
+    const nueva = $("nuevaClave").value;
+    const confirmar = $("confirmarClave").value;
+    const msg = $("cambioMsg");
+    const boton = $("guardarClaveInicial");
+    msg.textContent = "";
+    const err = errorClave(nueva);
+    if (err) { msg.textContent = err; return; }
+    if (nueva !== confirmar) { msg.textContent = "Las contraseñas no coinciden."; return; }
+    if (!cambio) { modoLogin(false); $("lerr").textContent = "Vuelve a ingresar con tu correo y contraseña temporal."; return; }
+    boton.disabled = true;
+    boton.textContent = "Guardando...";
+    try {
+      const r = await post({ action: "cambiarClaveInicial", email: cambio.email, code: cambio.code, nuevaClave: nueva, confirmacion: confirmar });
+      if (r.error) { msg.textContent = r.error; return; }
+      cambio = null;
+      $("nuevaClave").value = "";
+      $("confirmarClave").value = "";
+      modoLogin(false);
+      aplicarDatos(r);
+    } catch (e) {
+      msg.textContent = "No se pudo actualizar la contraseña. Revisa tu conexión e inténtalo de nuevo.";
+    } finally {
+      boton.disabled = false;
+      boton.textContent = "Guardar contraseña";
+    }
+  };
+  $("confirmarClave").onkeydown = e => { if (e.key === "Enter") $("guardarClaveInicial").click(); };
   $("lemail").onkeydown = e => { if (e.key === "Enter") $("lcode").focus(); };
   $("salir").onclick = () => { cerrarSesion(""); };
   $("lver").onclick = () => {
@@ -181,12 +297,12 @@
     i.type = ver ? "text" : "password";
     $("lver").textContent = ver ? "🙈" : "👁";
   };
-  $("lprof").onclick = () => { $("admin").click(); };
+  $("lprof").onclick = () => { modoLogin(!modoProf); };
 
   function miniatura(c) {
     const t = document.createElement("div");
     t.className = "thumb";
-    const puedeVer = c.id && (!c.locked || clave);
+    const puedeVer = c.id && (!c.locked || modoAdmin());
     if (puedeVer) {
       const img = document.createElement("img");
       img.alt = ""; img.loading = "lazy";
@@ -198,7 +314,7 @@
     b.className = "badge";
     b.textContent = c.locked ? "🔒" : "▶";
     t.appendChild(b);
-    if (c.id && vistos.has(c.id) && !clave) {
+    if (c.id && vistos.has(c.id) && !modoAdmin()) {
       const v = document.createElement("div");
       v.className = "visto";
       v.textContent = "✓";
@@ -286,7 +402,7 @@
     info.innerHTML = "<h3></h3><p></p>";
     info.querySelector("h3").textContent = c.titulo;
     info.querySelector("p").textContent = "Clase " + num(i);
-    if (clave) botonesAdmin(c, info);
+    if (modoAdmin()) botonesAdmin(c, info);
     card.appendChild(info);
     card.onclick = () => ver(i);
     card.onkeydown = e => { if (e.key === "Enter") ver(i); };
@@ -295,7 +411,7 @@
 
   // "5 de 12 clases · 42%" con una barra (solo para alumnos; cuenta las clases disponibles)
   function progresoModulo(k) {
-    if (clave || !alumno) return null;
+    if (modoAdmin() || !alumno) return null;
     const disp = clases.filter(c => c.mod === k && c.id && !c.locked);
     if (!disp.length) return null;
     const hechas = disp.filter(c => vistos.has(c.id)).length;
@@ -348,7 +464,7 @@
           const t = document.createElement("span");
           t.textContent = (p.locked ? "🔒 " : "📄 ") + p.titulo;
           row.appendChild(t);
-          if (clave) {
+          if (modoAdmin()) {
             const acc = document.createElement("div");
             botonesAdmin(p, acc);
             row.appendChild(acc);
@@ -367,7 +483,7 @@
 
   // ---------- Visor de PDF ----------
   function abrirPDF(p) {
-    if (p.locked && !clave) { alert("Este material está bloqueado por ahora."); return; }
+    if (p.locked && !modoAdmin()) { alert("Este material está bloqueado por ahora."); return; }
     $("pdftitle").textContent = p.titulo;
     $("pdfframe").src = "https://drive.google.com/file/d/" + p.id + "/preview";
     $("pdfopen").href = "https://drive.google.com/file/d/" + p.id + "/view";
@@ -383,14 +499,14 @@
 
   // ---------- Clases vistas / continuar ----------
   function marcarVisto(c) {
-    if (clave || !alumno || !c.id || c.locked || vistos.has(c.id)) return;
+    if (modoAdmin() || !alumno || !c.id || c.locked || vistos.has(c.id)) return;
     vistos.add(c.id);
-    post({ action: "visto", email: alumno.email, code: alumno.code, id: c.id }).catch(() => {});
+    post({ action: "visto", id: c.id }).catch(() => {});
   }
 
   function actualizarContinuar() {
     const b = $("continuar");
-    if (clave || !alumno) { b.hidden = true; return; }
+    if (modoAdmin() || !alumno) { b.hidden = true; return; }
     const enA = c => modAreas[c.mod] === areaActual;
     const disp = clases.filter(c => c.id && !c.locked && enA(c)).length;
     const i = clases.findIndex(c => c.id && !c.locked && enA(c) && !vistos.has(c.id));
@@ -417,13 +533,26 @@
     const p = $("player");
     const etiqueta = (modulos.length > 1 ? modulos[c.mod] + " · " : "") + "Clase " + num(i);
     $("wsub").textContent = etiqueta;
-    if (c.locked && !clave) {
+    if (c.locked && !modoAdmin()) {
       p.innerHTML = '<div class="msg">Esta clase está bloqueada por ahora.</div>';
     } else if (!c.id) {
       p.innerHTML = '<div class="msg">Esta clase aún no tiene video.</div>';
     } else {
-      p.innerHTML = `<iframe class="frame" src="https://drive.google.com/file/d/${c.id}/preview" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
-      $("wsub").innerHTML = `${etiqueta} · ¿No carga en tu teléfono? <a target="_blank" rel="noopener" href="https://drive.google.com/file/d/${c.id}/view">Ábrelo en Drive</a>`;
+      const fr = document.createElement("iframe");
+      fr.className = "frame";
+      fr.src = "https://drive.google.com/file/d/" + encodeURIComponent(c.id) + "/preview";
+      fr.allow = "autoplay; fullscreen";
+      fr.allowFullscreen = true;
+      fr.title = c.titulo;
+      p.innerHTML = "";
+      p.appendChild(fr);
+      const enlace = document.createElement("a");
+      enlace.target = "_blank";
+      enlace.rel = "noopener";
+      enlace.href = "https://drive.google.com/file/d/" + encodeURIComponent(c.id) + "/view";
+      enlace.textContent = "Ábrelo en Drive";
+      $("wsub").textContent = etiqueta + " · ¿No carga en tu teléfono? ";
+      $("wsub").appendChild(enlace);
     }
     $("side").querySelector("h3").textContent = modulos.length > 1 ? "Más de: " + modulos[c.mod] : "Más clases";
     const list = $("list");
@@ -453,38 +582,31 @@
   $("back").onclick = inicio;
   $("q").oninput = () => { inicio(); dibujar(); };
 
-  // ---------- Acceso profesor (la clave la verifica el servidor) ----------
-  $("admin").onclick = async () => {
-    if (window.ITMA_MOBILE_APP) return;
-    // Un alumno nombrado administrador entra y sale del modo profesor sin clave
-    if (adminRol && alumno) {
-      clave = clave === "@rol" ? "" : "@rol";
-      cargar();
-      return;
-    }
-    if (!hayAPI()) { alert("Primero conecta la página con tu Apps Script (variable API)."); return; }
-    const k = prompt("Clave de profesor:");
-    if (!k) return;
-    clave = k;
-    try {
-      const r = await post({ action: "adminList" });
-      if (r.error) { clave = ""; alert(r.error); return; }
-    } catch (e) { clave = ""; alert("No se pudo conectar con el script: " + e.message); return; }
-    $("panel").classList.add("show");
-    $("panelAlumnos").classList.add("show");
-    $("admin").style.display = "none";
-    try { localStorage.setItem("itma_clave", clave); } catch (e) {}
-    ocultarLogin();
-    cargarAlumnos();
+  // ---------- Alumno administrador: cambia entre vista de alumno y panel ----------
+  $("admin").onclick = () => {
+    if (window.ITMA_MOBILE_APP || !adminRol || rol !== "alumno") return;
+    vistaAdmin = !vistaAdmin;
+    inicio();
     cargar();
   };
 
   // ---------- Alumnos (solo profesor) ----------
+  let alumnosCache = [];
+
   async function cargarAlumnos() {
     const r = await post({ action: "alumnoList" });
     const box = $("alista");
     box.innerHTML = "";
     if (r.error) { $("amsg").textContent = r.error; return; }
+    alumnosCache = r;
+    const dl = $("clista");
+    dl.innerHTML = "";
+    r.forEach(a => {
+      const o = document.createElement("option");
+      o.value = a.email;
+      if (a.nombre) o.label = a.nombre;
+      dl.appendChild(o);
+    });
     if (!r.length) { box.innerHTML = '<p class="hint" style="color:var(--muted);margin-top:10px">Aún no hay alumnos registrados.</p>'; return; }
     r.forEach(a => {
       const wrap = document.createElement("div");
@@ -492,10 +614,14 @@
       const row = document.createElement("div");
       row.className = "al";
       const t = document.createElement("span");
-      t.textContent = (a.nombre ? a.nombre + "  ·  " : "") + a.email + "  ·  código: ";
-      const c = document.createElement("code");
-      c.textContent = a.code;
-      t.appendChild(c);
+      t.textContent = (a.nombre ? a.nombre + "  ·  " : "") + a.email;
+      if (a.pendiente) {
+        const tp = document.createElement("span");
+        tp.className = "tagadm tagpend";
+        tp.textContent = "CLAVE TEMPORAL";
+        tp.title = "Todavía no ha creado su contraseña personal";
+        t.appendChild(tp);
+      }
       if (a.admin) {
         const tg = document.createElement("span");
         tg.className = "tagadm";
@@ -518,7 +644,22 @@
       const form = formEditar(a);
       ed.onclick = () => { form.hidden = !form.hidden; };
       acc.appendChild(ed);
-      if (clave !== "@rol") {
+      // Restablecer: genera una clave temporal nueva y se la envía por correo
+      if (esPrincipal() || !a.admin) {
+        const rs = document.createElement("button");
+        rs.className = "btn small";
+        rs.textContent = "Restablecer clave";
+        rs.onclick = async () => {
+          if (!confirm("¿Restablecer la contraseña de " + a.email + "?\n\nSe le enviará por correo una contraseña temporal nueva y la actual dejará de funcionar.")) return;
+          rs.disabled = true;
+          const r = await post({ action: "alumnoReset", email: a.email });
+          rs.disabled = false;
+          $("amsg").textContent = r.error ? r.error : "Listo: se envió una contraseña temporal nueva a " + r.email + ".";
+          if (!r.error) cargarAlumnos();
+        };
+        acc.appendChild(rs);
+      }
+      if (esPrincipal()) {
         const ad = document.createElement("button");
         ad.className = "btn small";
         ad.textContent = a.admin ? "Quitar admin" : "Hacer admin";
@@ -542,7 +683,7 @@
     });
   }
 
-  // Formulario para editar nombre, apellido, correo y código de un alumno
+  // Formulario para editar nombre, apellido y correo de un alumno (la clave se cambia con "Restablecer")
   function formEditar(a) {
     const f = document.createElement("div");
     f.className = "edit";
@@ -550,8 +691,7 @@
     f.innerHTML = '<input type="text" class="e-nombre" placeholder="Nombre">' +
       '<input type="text" class="e-apellido" placeholder="Apellido">' +
       '<input type="text" class="e-email" placeholder="Correo" autocapitalize="none">' +
-      '<input type="text" class="e-code" placeholder="Código de acceso" autocapitalize="none">' +
-      '<label class="chk"><input type="checkbox" class="e-avisar" checked> Avisar por correo</label>' +
+      '<label class="chk"><input type="checkbox" class="e-avisar" checked> Avisar al alumno por correo</label>' +
       '<button class="btn main small e-ok">Guardar cambios</button>' +
       '<button class="btn small e-no">Cancelar</button>' +
       '<p class="e-msg"></p>';
@@ -559,7 +699,6 @@
     f.querySelector(".e-nombre").value = partes.shift() || "";
     f.querySelector(".e-apellido").value = partes.join(" ");
     f.querySelector(".e-email").value = a.email;
-    f.querySelector(".e-code").value = a.code;
     f.querySelector(".e-no").onclick = () => { f.hidden = true; };
     f.querySelector(".e-ok").onclick = async () => {
       const ok = f.querySelector(".e-ok");
@@ -574,12 +713,11 @@
         email: email,
         nombre: f.querySelector(".e-nombre").value.trim(),
         apellido: f.querySelector(".e-apellido").value.trim(),
-        code: f.querySelector(".e-code").value.trim(),
         avisar: f.querySelector(".e-avisar").checked
       });
       ok.disabled = false;
       if (r.error) { msg.textContent = r.error; return; }
-      $("amsg").textContent = "Actualizado: " + (r.nombre ? r.nombre + " · " : "") + r.email + " · código " + r.code +
+      $("amsg").textContent = "Actualizado: " + (r.nombre ? r.nombre + " · " : "") + r.email +
         (r.enviado === true ? " · correo enviado" : r.enviado === false ? " · no se pudo enviar el correo" : "");
       cargarAlumnos();
     };
@@ -592,11 +730,12 @@
     const email = $("aemail").value.trim();
     if (!nombre || !apellido || !email) { $("amsg").textContent = "Escribe el nombre, el apellido y el correo del alumno."; return; }
     $("aok").disabled = true;
-    const r = await post({ action: "alumnoAdd", nombre, apellido, email, code: $("acode").value.trim() });
+    $("amsg").textContent = "Registrando y enviando el correo…";
+    const r = await post({ action: "alumnoAdd", nombre, apellido, email });
     $("aok").disabled = false;
     if (r.error) { $("amsg").textContent = r.error; return; }
-    $("amsg").textContent = "Agregado: " + r.nombre + " (" + r.email + ") · código " + r.code + (r.enviado ? " · correo enviado" : " · no se pudo enviar el correo, pásale el código tú");
-    $("anombre").value = ""; $("aapellido").value = ""; $("aemail").value = ""; $("acode").value = "";
+    $("amsg").textContent = "Agregado: " + r.nombre + " (" + r.email + "). Le llegó por correo su contraseña temporal.";
+    $("anombre").value = ""; $("aapellido").value = ""; $("aemail").value = "";
     cargarAlumnos();
   };
 
@@ -604,7 +743,7 @@
     const file = $("parchivo").files[0];
     const titulo = $("ptitulo").value.trim();
     const msg = $("pmsg");
-    if (!titulo || !file) { msg.textContent = "Escribe el título y elige un video."; return; }
+    if (!titulo || !file) { msg.textContent = "Escribe el título y elige un video o un PDF."; return; }
     $("pok").disabled = true;
     msg.textContent = "Preparando la subida…";
     const ext = (file.name.split(".").pop() || "mp4").toLowerCase();
@@ -642,101 +781,102 @@
 
 
   // ---------- Mis datos (el alumno cambia su nombre y su código; el correo no) ----------
+  let pfFoto; // undefined = sin cambios · "" = quitar · texto = foto nueva
+
+  function pintarAvatarPerfil() {
+    const a = $("pf-avatar");
+    a.innerHTML = "";
+    const foto = pfFoto !== undefined ? pfFoto : (alumno.foto || "");
+    if (foto) {
+      const i = document.createElement("img");
+      i.src = foto;
+      i.alt = "";
+      a.appendChild(i);
+    } else {
+      a.textContent = ((alumno.nombre || alumno.email).trim().charAt(0) || "?").toUpperCase();
+    }
+  }
+
+  // Recorta la foto en cuadrado y la reduce a 128 px para que pese poco
+  function reducirFoto(file) {
+    return new Promise((ok, fail) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const L = 128;
+        const lado = Math.min(img.width, img.height);
+        const cv = document.createElement("canvas");
+        cv.width = L;
+        cv.height = L;
+        const ctx = cv.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, L, L);
+        ctx.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, L, L);
+        URL.revokeObjectURL(url);
+        ok(cv.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); fail(new Error("imagen")); };
+      img.src = url;
+    });
+  }
+
   function abrirPerfil() {
-    if (clave || !alumno) return;
-    pfFoto = undefined;
-    pintarFotoPreview(alumno.foto || "");
+    if (modoAdmin() || !alumno) return;
     const partes = (alumno.nombre || "").split(" ");
     $("pf-nombre").value = partes.shift() || "";
     $("pf-apellido").value = partes.join(" ");
     $("pf-email").textContent = alumno.email;
+    $("pf-actual").value = "";
     $("pf-code").value = "";
     $("pf-code2").value = "";
     $("pf-msg").textContent = "";
+    pfFoto = undefined;
+    pintarAvatarPerfil();
     $("perfil").classList.add("open");
   }
   function cerrarPerfil() { $("perfil").classList.remove("open"); }
-
-  function pintarFotoPreview(src) {
-    const img = $("pf-preview");
-    const placeholder = $("pf-placeholder");
-    if (!img || !placeholder) return;
-    if (src) { img.src = src; img.hidden = false; placeholder.hidden = true; }
-    else { img.removeAttribute("src"); img.hidden = true; placeholder.hidden = false; }
-  }
-
-  async function reducirFotoPerfil(file) {
-    if (!file || !file.type || !file.type.startsWith("image/")) throw new Error("Selecciona una imagen válida.");
-    const data = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(new Error("No se pudo leer la imagen."));
-      reader.readAsDataURL(file);
-    });
-    const img = await new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error("No se pudo abrir la imagen."));
-      image.src = data;
-    });
-    const lado = Math.min(img.naturalWidth, img.naturalHeight);
-    const sx = (img.naturalWidth - lado) / 2;
-    const sy = (img.naturalHeight - lado) / 2;
-    const canvas = document.createElement("canvas");
-    canvas.width = 128; canvas.height = 128;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("No se pudo procesar la imagen.");
-    ctx.drawImage(img, sx, sy, lado, lado, 0, 0, 128, 128);
-    let result = canvas.toDataURL("image/jpeg", 0.82);
-    if (result.length > 60000) result = canvas.toDataURL("image/jpeg", 0.65);
-    if (result.length > 60000) throw new Error("La foto pesa demasiado. Prueba con otra imagen.");
-    return result;
-  }
-
-  $("pf-cambiar").onclick = () => $("pf-file").click();
-  $("pf-quitar").onclick = () => {
-    pfFoto = "";
-    pintarFotoPreview("");
-    $("pf-msg").textContent = "La foto se quitará al guardar.";
-  };
-  $("pf-file").onchange = async () => {
-    const file = $("pf-file").files && $("pf-file").files[0];
-    if (!file) return;
-    $("pf-msg").textContent = "Preparando foto…";
-    try {
-      pfFoto = await reducirFotoPerfil(file);
-      pintarFotoPreview(pfFoto);
-      $("pf-msg").textContent = "Foto lista. Pulsa Guardar para aplicarla.";
-    } catch (e) {
-      pfFoto = undefined;
-      $("pf-msg").textContent = e.message || "No se pudo procesar la foto.";
-    } finally { $("pf-file").value = ""; }
-  };
   $("quien").onclick = abrirPerfil;
   $("pf-no").onclick = cerrarPerfil;
+  $("pf-cambiar").onclick = () => $("pf-file").click();
+  $("pf-quitar").onclick = () => { pfFoto = ""; pintarAvatarPerfil(); };
+  $("pf-file").onchange = async () => {
+    const f = $("pf-file").files[0];
+    $("pf-file").value = "";
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { $("pf-msg").textContent = "Elige una imagen (JPG o PNG)."; return; }
+    try {
+      pfFoto = await reducirFoto(f);
+      pintarAvatarPerfil();
+      $("pf-msg").textContent = "Foto lista. Toca Guardar para aplicarla.";
+    } catch (e) {
+      $("pf-msg").textContent = "No se pudo leer esa imagen. Prueba con otra.";
+    }
+  };
   $("perfil").addEventListener("click", e => { if (e.target === $("perfil")) cerrarPerfil(); });
   $("pf-ok").onclick = async () => {
     const msg = $("pf-msg");
     const nombre = $("pf-nombre").value.trim();
     const apellido = $("pf-apellido").value.trim();
-    const c1 = $("pf-code").value.trim();
-    const c2 = $("pf-code2").value.trim();
+    const actual = $("pf-actual").value;
+    const c1 = $("pf-code").value;
+    const c2 = $("pf-code2").value;
     if (!nombre || !apellido) { msg.textContent = "Escribe tu nombre y apellido."; return; }
     if (c1 || c2) {
-      if (c1 !== c2) { msg.textContent = "Los dos códigos no coinciden."; return; }
-      if (c1.length < 4) { msg.textContent = "El código debe tener al menos 4 caracteres."; return; }
+      if (!actual) { msg.textContent = "Escribe tu contraseña actual para poder cambiarla."; return; }
+      const err = errorClave(c1);
+      if (err) { msg.textContent = err; return; }
+      if (c1 !== c2) { msg.textContent = "Las dos contraseñas nuevas no coinciden."; return; }
     }
     $("pf-ok").disabled = true;
     msg.textContent = "Guardando…";
     try {
-      const datosPerfil = { action: "perfilEdit", email: alumno.email, code: alumno.code, nombre, apellido, nuevoCode: c1 };
-      if (pfFoto !== undefined) datosPerfil.foto = pfFoto;
-      const r = await post(datosPerfil);
+      const r = await post({ action: "perfilEdit", nombre, apellido, nuevoCode: c1, codeActual: c1 ? actual : "", foto: pfFoto });
       if (r.error) { msg.textContent = r.error; return; }
       alumno.nombre = r.nombre;
       if (pfFoto !== undefined) alumno.foto = pfFoto;
-      if (c1) alumno.code = c1;
-      try { localStorage.setItem("itma_alumno", JSON.stringify({ email: alumno.email, code: alumno.code, nombre: alumno.nombre })); } catch (e) {}
+      if (r.token) token = r.token; // al cambiar la contraseña, el servidor entrega una sesión nueva
+      $("pf-actual").value = ""; $("pf-code").value = ""; $("pf-code2").value = "";
+      guardarSesion();
       actualizarQuien();
       msg.textContent = "¡Datos actualizados!";
       setTimeout(cerrarPerfil, 900);
@@ -762,30 +902,21 @@
   };
 
 
-  // El botón "Acceso profesor" no se ve para los alumnos. Solo aparece si se abre la página con #admin al final
-  // (queda recordado en ese dispositivo). Los administradores nombrados entran con su propio correo y código.
+  // "Soy profesor" aparece en el inicio de sesión al abrir la página con #admin.
+  // La clave se verifica en Apps Script; el #admin no concede ningún permiso.
   function ajustarAdminBtn() {
+    const b = $("admin");
+    // En la app móvil no existe el acceso de profesor ni el panel de admin
     if (window.ITMA_MOBILE_APP) {
-      $("admin").style.display = "none";
-      $("lprof").style.display = "none";
+      b.style.display = "none";
+      if ($("lprof")) $("lprof").style.display = "none";
       return;
     }
-    let ver = location.hash === "#admin";
-    try {
-      if (ver) localStorage.setItem("itma_adminlink", "1");
-      else ver = localStorage.getItem("itma_adminlink") === "1";
-    } catch (e) {}
-    const b = $("admin");
-    if (adminRol) {
-      // Solo el alumno nombrado administrador ve este botón, después de iniciar sesión
-      b.style.display = "inline-block";
-      b.textContent = clave === "@rol" ? "Vista de alumno" : "Acceso profesor";
-    } else {
-      const mostrar = ver && !clave;
-      b.style.display = mostrar ? "inline-block" : "none";
-      b.textContent = "Acceso profesor";
-    }
-    $("lprof").style.display = (ver && !clave && !adminRol) ? "" : "none";
+    const esAdmin = adminRol && rol === "alumno";
+    const accesoDirecto = window.location.hash.toLowerCase() === "#admin";
+    b.style.display = esAdmin ? "inline-block" : "none";
+    b.textContent = vistaAdmin ? "Vista de alumno" : "Panel de admin";
+    if ($("lprof")) $("lprof").style.display = (accesoDirecto || modoProf) ? "inline-block" : "none";
   }
   window.addEventListener("hashchange", ajustarAdminBtn);
   ajustarAdminBtn();
@@ -799,22 +930,18 @@
     return new Date(ms).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   }
 
-  function credenciales() {
-    return clave ? {} : (alumno ? { email: alumno.email, code: alumno.code } : {});
-  }
-
   async function cargarPreguntas(c) {
     const box = $("qa");
     qVideo = null;
     qClase = c;
     $("qmsg").textContent = "";
-    if (!hayAPI() || !c.id || (c.locked && !clave)) { box.hidden = true; return; }
+    if (!hayAPI() || !c.id || (c.locked && !modoAdmin())) { box.hidden = true; return; }
     qVideo = c.id;
     box.hidden = false;
-    $("qform").style.display = clave ? "none" : "";
+    $("qform").style.display = modoAdmin() ? "none" : "";
     $("qlista").innerHTML = '<p class="qvacio">Cargando preguntas…</p>';
     let r;
-    try { r = await post({ action: "qList", video: c.id, ...credenciales() }); }
+    try { r = await post({ action: "qList", video: c.id }); }
     catch (e) { r = { error: "No se pudieron cargar las preguntas." }; }
     if (qVideo !== c.id) return;
     dibujarPreguntas(r);
@@ -852,13 +979,13 @@
         rs.appendChild(sm);
         rs.appendChild(document.createTextNode(p.respuesta));
         it.appendChild(rs);
-      } else if (!clave) {
+      } else if (!modoAdmin()) {
         const w = document.createElement("div");
         w.className = "qpend";
         w.textContent = "Esperando respuesta…";
         it.appendChild(w);
       }
-      if (clave) {
+      if (modoAdmin()) {
         const box = document.createElement("div");
         box.className = "qrep";
         if (!p.respuesta) {
@@ -916,7 +1043,7 @@
     $("qenviar").disabled = true;
     msg.textContent = "Enviando…";
     try {
-      const r = await post({ action: "qAdd", video: qVideo, texto: t, email: alumno.email, code: alumno.code });
+      const r = await post({ action: "qAdd", video: qVideo, texto: t });
       if (r.error) { msg.textContent = r.error; return; }
       $("qtexto").value = "";
       msg.textContent = "¡Pregunta enviada! El profesor te responderá aquí.";
@@ -1016,5 +1143,38 @@
   }
   $("actbtn").onclick = cargarActividad;
   $("actorden").onchange = () => { if ($("actres").dataset.cargado) cargarActividad(); };
+
+
+  // ---------- Enviar correo desde el panel ----------
+  $("cplantilla").onclick = () => {
+    const email = $("cpara").value.trim().toLowerCase().split(/[,;\s]+/)[0];
+    const al = alumnosCache.find(a => a.email === email);
+    const saludo = al && al.nombre ? "Hola " + al.nombre + "," : "Hola,";
+    $("casunto").value = "Ya estás registrado en ITMA Academy";
+    $("ccuerpo").value = saludo + "\n\nTe confirmamos que ya quedaste registrado en la plataforma de ITMA Academy. Entra con tu correo y tu código de acceso en este enlace:\n" +
+      location.href.split("#")[0] + "\n\nSi tienes alguna duda, responde a este correo.\n\nITMA Academy";
+  };
+
+  $("cenviar").onclick = async () => {
+    const msg = $("cmsg");
+    const para = $("cpara").value.trim();
+    const asunto = $("casunto").value.trim();
+    const cuerpo = $("ccuerpo").value.trim();
+    if (!para || !asunto || !cuerpo) { msg.textContent = "Completa el destinatario, el asunto y el mensaje."; return; }
+    $("cenviar").disabled = true;
+    msg.textContent = "Enviando…";
+    try {
+      const r = await post({ action: "correoEnviar", para, asunto, cuerpo });
+      if (r.error) { msg.textContent = r.error; return; }
+      msg.textContent = "¡Correo enviado a " + r.enviados + (r.enviados === 1 ? " destinatario" : " destinatarios") + "!";
+      $("cpara").value = "";
+      $("casunto").value = "";
+      $("ccuerpo").value = "";
+    } catch (e) {
+      msg.textContent = "No se pudo enviar. Revisa tu internet.";
+    } finally {
+      $("cenviar").disabled = false;
+    }
+  };
 
   cargar();

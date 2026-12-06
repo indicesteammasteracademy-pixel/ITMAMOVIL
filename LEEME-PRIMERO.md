@@ -1,5 +1,7 @@
 # ITMA Academy Mobile — primera preparación
 
+> **Nota (diciembre 2026):** la estructura actual del proyecto y cómo se sincroniza con la web están en `README.md`. Este archivo se conserva como guía de instalación de Android Studio y del APK.
+
 Esta carpeta es una copia independiente de la web original. No reemplaza ni modifica el repositorio publicado.
 
 ## Incluye
