@@ -16,9 +16,9 @@
 <link rel="stylesheet" href="mobile.css">
 <title>ITMA Academy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Syne:wght@700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Syne:wght@700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=36">
-<link rel="stylesheet" href="mobile-extra.css?v=2">
+<link rel="stylesheet" href="mobile-extra.css?v=3">
 <link rel="stylesheet" href="senales.css?v=2">
 </head>
 <body>
@@ -223,10 +223,20 @@
 
 </main>
 
-<div class="login" id="login">
+<div class="login l2 l2m" id="login">
+  <section class="l2-izq" aria-hidden="true">
+    <div class="l2-marca"><img src="logo-web.jpg" alt=""><span>ITMA<b>.</b>academy</span></div>
+    <div class="l2-velas"><i class="s" style="--b:4px;--c:8px;--m:5px;--d:0.00s"></i><i class="s" style="--b:10px;--c:14px;--m:8px;--d:0.06s"></i><i class="s" style="--b:16px;--c:19px;--m:11px;--d:0.12s"></i><i class="b" style="--b:11px;--c:25px;--m:7px;--d:0.18s"></i><i class="s" style="--b:17px;--c:13px;--m:10px;--d:0.24s"></i><i class="s" style="--b:23px;--c:19px;--m:5px;--d:0.30s"></i><i class="s" style="--b:18px;--c:24px;--m:8px;--d:0.36s"></i><i class="b" style="--b:24px;--c:13px;--m:11px;--d:0.42s"></i><i class="s" style="--b:30px;--c:18px;--m:7px;--d:0.48s"></i><i class="s" style="--b:25px;--c:23px;--m:10px;--d:0.54s"></i><i class="s" style="--b:31px;--c:12px;--m:6px;--d:0.60s"></i><i class="b" style="--b:36px;--c:17px;--m:9px;--d:0.66s"></i><i class="s" style="--b:32px;--c:23px;--m:5px;--d:0.72s"></i><i class="s" style="--b:37px;--c:11px;--m:8px;--d:0.78s"></i><i class="s" style="--b:43px;--c:17px;--m:11px;--d:0.84s"></i><i class="b" style="--b:38px;--c:22px;--m:7px;--d:0.90s"></i><i class="s" style="--b:44px;--c:11px;--m:10px;--d:0.96s"></i><i class="s" style="--b:50px;--c:16px;--m:5px;--d:1.02s"></i></div>
+    <div class="l2-texto">
+      <span class="l2-chip"><i></i>Mercado abierto 24/7</span>
+      <h1>Aprende a operar<br><span>índices sintéticos</span></h1>
+    </div>
+    <div class="l2-cinta"><div class="l2-pista"><span><b style="color:#22c7f0">Clases grabadas</b> a tu ritmo</span><span><b style="color:#00e6a0">Señales</b> del bot aquí</span><span><b style="color:#f5b942">Psicotrading</b> y riesgo</span><span><b style="color:#7fe3ff">Comunidad</b> en Telegram</span><span><b style="color:#22c7f0">Clases grabadas</b> a tu ritmo</span><span><b style="color:#00e6a0">Señales</b> del bot aquí</span><span><b style="color:#f5b942">Psicotrading</b> y riesgo</span><span><b style="color:#7fe3ff">Comunidad</b> en Telegram</span></div></div>
+  </section>
+  <section class="l2-der">
   <div class="login-box">
     <div class="lhead">
-      <h2>Bienvenido a ITMA Academy</h2>
+      <h2>Iniciar sesión</h2>
       <p>Ingresa con el correo con el que te registraron y tu contraseña.</p>
     </div>
     <div class="lform" id="lform">
@@ -239,7 +249,7 @@
           <button type="button" id="lver" aria-label="Mostrar u ocultar la contraseña">👁</button>
         </div>
       </label>
-      <button class="btn main" id="lok"><span class="lt">Entrar</span><span class="spin"></span></button>
+      <button class="btn main" id="lok"><span class="lt">Entrar a mis clases →</span><span class="spin"></span></button>
     </div>
     <div class="cambio-clave" id="primerCambio" style="display:none">
       <label class="campo"><span>Nueva contraseña</span>
@@ -254,10 +264,11 @@
     </div>
     <p id="lerr"></p>
     <div class="lpie">
-      <span>Solo tendrás que hacerlo una vez en este dispositivo.</span>
+      <span>Solo tendrás que hacerlo una vez en este celular.</span>
       <button type="button" class="linkbtn" id="lprof" style="display:none">Soy profesor</button>
     </div>
   </div>
+  </section>
 </div>
 
 <div class="pmodal" id="perfil">

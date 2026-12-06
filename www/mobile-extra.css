@@ -58,3 +58,25 @@
     transform: none !important;
   }
 }
+
+/* ===== v3 · Login de la app con gráfica (diseño aprobado) ===== */
+@keyframes l2subir { from { opacity:0; transform:translateY(30px); } to { opacity:1; transform:none; } }
+.login.l2m.show { flex-direction:column !important; flex-wrap:nowrap !important; }
+.login.l2m .l2-izq { flex:none !important; min-height:0 !important; height:calc(330px + env(safe-area-inset-top)); padding:calc(40px + env(safe-area-inset-top)) 22px 0 !important; gap:0 !important; justify-content:flex-start !important; background:radial-gradient(120% 90% at 10% 0%,#06304a 0%,#02050c 70%) !important; }
+.login.l2m .l2-marca { font-size:18px; gap:10px; }
+.login.l2m .l2-marca img { width:40px; height:40px; border-radius:11px; }
+.login.l2m .l2-velas { height:84px !important; bottom:48px !important; gap:5px !important; padding:0 18px !important; opacity:.45 !important; }
+.login.l2m .l2-velas i::after { max-width:10px; }
+.login.l2m .l2-texto { margin-top:24px; padding-bottom:0 !important; gap:12px; }
+.login.l2m .l2-chip { font-size:12px; padding:5px 11px; }
+.login.l2m .l2-texto h1 { font-size:31px !important; line-height:1.08; }
+.login.l2m .l2-cinta { position:absolute !important; left:0; right:0; bottom:0; margin:0 !important; }
+.login.l2m .l2-pista { animation-duration:22s; }
+.login.l2m .l2-pista span { padding:11px 20px; font-size:13px; }
+.login.l2m .l2-der { flex:1 0 auto !important; min-height:0 !important; display:block !important; padding:26px 22px calc(30px + env(safe-area-inset-bottom)) !important; border:0 !important; border-radius:26px 26px 0 0; margin-top:-1px; background:#050b18 !important; animation:l2subir .7s ease both; }
+.login.l2m .login-box { max-width:520px !important; margin:0 auto !important; animation:none !important; }
+.login.l2m .lhead h2 { font-size:26px !important; }
+.login.l2m .lhead p { font-size:14px !important; margin-top:6px !important; }
+.login.l2m .lform, .login.l2m .cambio-clave { gap:15px !important; margin-top:20px !important; }
+.login.l2m .campo input { font-size:16px !important; }
+.login.l2m .lpie { justify-content:center !important; text-align:center !important; font-size:12px !important; }
