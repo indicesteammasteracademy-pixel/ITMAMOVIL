@@ -156,7 +156,9 @@
   // ---------- Firebase nativo (APK Android) ----------
   async function iniciarNativo() {
     if (nativePlugin) return nativePlugin;
-    if (!cap.isPluginAvailable || !cap.isPluginAvailable("FirebaseMessaging")) throw new Error("plugin no disponible");
+    if (!cap.isPluginAvailable || !cap.isPluginAvailable("FirebaseMessaging")) {
+      throw new Error("Esta versión de la app no trae notificaciones. Instala la app actualizada (APK nuevo).");
+    }
     nativePlugin = cap.registerPlugin("FirebaseMessaging");
     await nativePlugin.addListener("tokenReceived", e => { if (e && e.token) registrar(e.token); });
     await nativePlugin.addListener("notificationReceived", e => {
@@ -200,7 +202,9 @@
       }
     } catch (e) {
       console.warn("ITMA: no se pudieron activar las notificaciones:", e);
-      if (pedirPermiso) toast("No se pudieron activar", "Revisa tu internet e inténtalo de nuevo.");
+      // Se muestra el motivo real para poder diagnosticar
+      const motivo = String((e && (e.message || e.code)) || e || "").slice(0, 160);
+      if (pedirPermiso) toast("No se pudieron activar", motivo || "Revisa tu internet e inténtalo de nuevo.");
     }
     quitarAviso();
     pintarMenu();
