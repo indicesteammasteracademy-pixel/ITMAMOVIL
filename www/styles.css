@@ -1031,42 +1031,25 @@
 /* Etiqueta de alumno con contraseña temporal pendiente */
 .tagpend { background:transparent; color:var(--muted); border:1px solid var(--line); }
 
-/* Ajustes exclusivos de ITMA móvil */
-.login-box { width:min(860px,100%); }
-.menu-avatar { overflow:hidden; }
-.menu-avatar img { width:100%; height:100%; display:block; object-fit:cover; border-radius:50%; }
-.pfoto { display:flex; align-items:center; gap:14px; margin:4px 0 8px; }
-.pf-avatar { width:88px; height:88px; flex:0 0 88px; border-radius:50%; overflow:hidden; display:grid; place-items:center; background:rgba(34,199,240,.14); border:2px solid var(--accent); color:var(--text); font-size:2rem; }
-.pf-avatar img { width:100%; height:100%; object-fit:cover; }
-.pf-avatar img[hidden], .pf-avatar span[hidden] { display:none; }
-.pfoto-acciones { display:flex; flex-wrap:wrap; gap:8px; }
-.pfoto-acciones .btn { font-size:.85rem; padding:8px 10px; }
-@media (max-width:420px) { .pfoto { align-items:flex-start; } .pfoto-acciones { flex-direction:column; } }
-
-/* ITMA móvil v31 — fondo a pantalla completa, mejor encuadre y panel translúcido */
-@media (max-width:760px) {
-  .login::before {
-    inset: 0 !important;
-    height: auto !important;
-    background-position: center center !important;
-    background-size: cover !important;
-    animation: none !important;
-    opacity: 1 !important;
-    filter: saturate(1.22) contrast(1.10) brightness(1.08) !important;
-    transform: none !important;
-  }
-  .login::after {
-    background: linear-gradient(
-      180deg,
-      rgba(1,7,18,.08) 0%,
-      rgba(1,7,18,.16) 48%,
-      rgba(1,7,18,.34) 100%
-    ) !important;
-  }
-  .login-box {
-    background: rgba(3,12,28,.43) !important;
-    border-color: rgba(91,218,255,.42) !important;
-    backdrop-filter: blur(5px) !important;
-    -webkit-backdrop-filter: blur(5px) !important;
-  }
+/* ===== Reproductor: botón de pantalla completa y vista en el celular ===== */
+#player { position:relative; }
+.vfull-btn { position:absolute; top:10px; right:10px; z-index:3; width:44px; height:44px; border-radius:12px; border:1px solid rgba(255,255,255,.25); background:rgba(0,0,0,.55); color:#fff; display:grid; place-items:center; cursor:pointer; backdrop-filter:blur(4px); }
+.vfull-btn:hover { border-color:var(--accent); }
+.vacc { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.vacc .btn { text-decoration:none; display:inline-flex; align-items:center; min-height:44px; }
+#player:fullscreen, #player:-webkit-full-screen { background:#000; display:flex; align-items:center; justify-content:center; }
+#player:fullscreen .frame, #player:-webkit-full-screen .frame { width:100%; height:100%; aspect-ratio:auto; border-radius:0; }
+#player:fullscreen .vacc, #player:-webkit-full-screen .vacc { display:none; }
+body.vfull { overflow:hidden; }
+body.vfull #player { position:fixed; inset:0; z-index:1000; background:#000; display:flex; align-items:center; justify-content:center; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body.vfull #player .frame { width:100%; height:auto; max-height:100%; border-radius:0; }
+body.vfull #player .vacc { display:none; }
+body.vfull .vfull-btn { top:max(12px, env(safe-area-inset-top)); }
+@media (max-width:600px) {
+  #watch #player { width:100vw; max-width:none; margin-left:calc(50% - 50vw); }
+  #watch #player .frame, #watch #player .msg { border-radius:0; border-left:0; border-right:0; }
+  #watch #player .vacc { padding:0 12px; }
+  #watch #player .vacc { flex-wrap:nowrap; }
+  #watch #player .vacc .btn { flex:1 1 0; justify-content:center; text-align:center; font-size:.88rem; padding:8px 10px; }
+  #wtitle { font-size:1.2rem; }
 }
