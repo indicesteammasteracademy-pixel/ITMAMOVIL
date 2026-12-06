@@ -1,18 +1,24 @@
 name: Build ITMA Academy Android APK
 
+# La app carga la página publicada (server.url en capacitor.config.json), así que
+# los cambios en www/ llegan solos a los teléfonos. Solo hace falta un APK nuevo
+# cuando cambia la configuración nativa, los íconos o este archivo.
 on:
   workflow_dispatch:
   push:
-    branches: [main, master, feature/foto-perfil-ios, feature/actualizaciones-automaticas, pruebas/sincronizacion-web-movil]
-  pull_request:
-    branches: [main, master]
+    branches: [main]
+    paths:
+      - "capacitor.config.json"
+      - "package.json"
+      - "google-services.json"
+      - "www/icons/**"
+      - ".github/workflows/build-android.yml"
 
 permissions:
   contents: read
 
 jobs:
   build:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
 
     steps:
@@ -64,6 +70,21 @@ jobs:
           PY
           npm install --no-save @capacitor/assets
           npx capacitor-assets generate --android
+
+      - name: Preparar notificaciones push (Firebase)
+        run: |
+          set -e
+          if [ -f google-services.json ]; then
+            cp google-services.json android/app/google-services.json
+            echo "google-services.json copiado: el APK tendrá notificaciones."
+          else
+            echo "::warning::Falta google-services.json en la raíz del repositorio; el APK se compila sin notificaciones."
+          fi
+          # Android 13+ pide permiso para mostrar notificaciones
+          M=android/app/src/main/AndroidManifest.xml
+          if ! grep -q "android.permission.POST_NOTIFICATIONS" "$M"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' "$M"
+          fi
 
       - name: Sincronizar Capacitor
         run: npx cap sync android
