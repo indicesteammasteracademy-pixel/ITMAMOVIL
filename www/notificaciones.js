@@ -159,7 +159,11 @@
     if (!cap.isPluginAvailable || !cap.isPluginAvailable("FirebaseMessaging")) {
       throw new Error("Esta versión de la app no trae notificaciones. Instala la app actualizada (APK nuevo).");
     }
-    nativePlugin = cap.registerPlugin("FirebaseMessaging");
+    // La app carga la página publicada, así que no trae @capacitor/core empaquetado:
+    // el módulo nativo se usa desde Capacitor.Plugins (registerPlugin solo existe si se empaqueta core)
+    nativePlugin = (cap.Plugins && cap.Plugins.FirebaseMessaging) ||
+      (typeof cap.registerPlugin === "function" ? cap.registerPlugin("FirebaseMessaging") : null);
+    if (!nativePlugin) throw new Error("No se encontró el módulo de notificaciones en la app.");
     await nativePlugin.addListener("tokenReceived", e => { if (e && e.token) registrar(e.token); });
     await nativePlugin.addListener("notificationReceived", e => {
       const n = (e && e.notification) || {};
