@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  # Los cambios que sube la sincronización no disparan "push" (GitHub lo impide),
+  # así que se publica también cuando la sincronización termina bien.
+  workflow_run:
+    workflows: ["Sincronizar contenido web con ITMA móvil"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -23,6 +29,8 @@ jobs:
     steps:
       - name: Descargar proyecto
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
