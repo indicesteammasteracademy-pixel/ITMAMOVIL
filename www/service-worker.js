@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./menu-movil.js",
   "./manifest.webmanifest",
   "./fondo-trading.jpg",
+  "./fondo-login-movil.jpg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png"

@@ -40,3 +40,21 @@
     -webkit-backdrop-filter: blur(5px) !important;
   }
 }
+
+/* Fondo vertical del login: la imagen está hecha en 9:16 para celular, así llena
+   toda la pantalla sin recortar el globo. En horizontal se usa el fondo de la web. */
+@media (orientation: portrait) {
+  .login::before {
+    inset: 0 !important;
+    height: auto !important;
+    background-color: #02050c !important;
+    background-image:
+      linear-gradient(to bottom, rgba(2,5,12,.04) 0%, rgba(2,5,12,.12) 55%, rgba(2,5,12,.40) 100%),
+      url("./fondo-login-movil.jpg") !important;
+    background-repeat: no-repeat, no-repeat !important;
+    background-size: 100% 100%, cover !important;
+    background-position: center, center bottom !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
