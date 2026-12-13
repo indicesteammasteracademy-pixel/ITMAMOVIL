@@ -15,7 +15,8 @@
   let abierto = false;
   let timer = null;
   let cargando = false;
-  let cache = { ultimo: 0, senales: [], fijado: null };
+  let cache = { ultimo: 0, senales: [], fijado: null, reac: {} };
+  let emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
   let visto = 0;      // id de la última señal que el alumno ya vio
   let pendientes = 0; // llegaron mientras miraba más arriba
   let puedeEscribir = false; // solo los administradores de la web
@@ -126,8 +127,145 @@
     pie.appendChild(el("span", "", s.mercado || ""));
     pie.appendChild(el("span", "", fHora.format(s.hora)));
     b.appendChild(pie);
-    msg.appendChild(b);
+    const col = el("div", "sn-col");
+    col.appendChild(b);
+    const chips = el("div", "sn-reac");
+    col.appendChild(chips);
+    msg.appendChild(col);
+    pintarReac(msg, s.id);
+    mantenerOprimido(b, s.id);
     return msg;
+  }
+
+  // ---------- Reacciones (mantener oprimido, como WhatsApp) ----------
+  function pintarReac(msg, id) {
+    const chips = msg.querySelector(".sn-reac");
+    if (!chips) return;
+    chips.replaceChildren();
+    const r = (cache.reac || {})[id];
+    if (!r || !r.c) return;
+    Object.keys(r.c).sort((a, b) => r.c[b] - r.c[a]).forEach(e => {
+      const c = el("button", "sn-chip" + (r.m === e ? " mia" : ""));
+      c.type = "button";
+      c.appendChild(el("span", "", e));
+      if (r.c[e] > 1) c.appendChild(el("b", "", String(r.c[e])));
+      c.setAttribute("aria-label", e + " " + r.c[e] + (r.m === e ? ", incluida la tuya" : ""));
+      c.onclick = () => verQuien(id);
+      chips.appendChild(c);
+    });
+  }
+
+  function repintarReacciones() {
+    document.querySelectorAll("#snFeed .sn-msg").forEach(n => pintarReac(n, Number(n.dataset.id)));
+  }
+
+  function mantenerOprimido(nodo, id) {
+    let t = null, x0 = 0, y0 = 0;
+    const cancelar = () => { clearTimeout(t); t = null; };
+    nodo.addEventListener("pointerdown", e => {
+      if (e.target.closest("button")) return;
+      x0 = e.clientX; y0 = e.clientY;
+      cancelar();
+      t = setTimeout(() => { t = null; abrirBarra(nodo, id); }, 450);
+    });
+    nodo.addEventListener("pointermove", e => { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) cancelar(); });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => nodo.addEventListener(ev, cancelar));
+    nodo.addEventListener("contextmenu", e => { e.preventDefault(); cancelar(); abrirBarra(nodo, id); });
+  }
+
+  let barra = null, fondoBarra = null, hoja = null;
+  function cerrarBarra() {
+    if (barra) barra.hidden = true;
+    if (fondoBarra) fondoBarra.hidden = true;
+    document.querySelectorAll(".sn-b.elegida").forEach(n => n.classList.remove("elegida"));
+  }
+  function abrirBarra(nodo, id) {
+    if (!barra) {
+      fondoBarra = el("div", "sn-reac-fondo");
+      fondoBarra.addEventListener("click", cerrarBarra);
+      barra = el("div", "sn-reac-barra");
+      barra.setAttribute("role", "menu");
+      $("senalesPantalla").append(fondoBarra, barra);
+    }
+    cerrarBarra();
+    try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+    const mia = ((cache.reac || {})[id] || {}).m || "";
+    barra.replaceChildren();
+    emojis.forEach(e => {
+      const b = el("button", mia === e ? "mia" : "", e);
+      b.type = "button";
+      b.setAttribute("role", "menuitem");
+      b.setAttribute("aria-label", "Reaccionar con " + e);
+      b.onclick = () => { cerrarBarra(); reaccionar(id, e); };
+      barra.appendChild(b);
+    });
+    nodo.classList.add("elegida");
+    fondoBarra.hidden = false;
+    barra.hidden = false;
+    const r = nodo.getBoundingClientRect();
+    const ancho = barra.offsetWidth || 300;
+    const izq = Math.max(8, Math.min(window.innerWidth - ancho - 8, r.left));
+    const arriba = r.top - 62 > 70 ? r.top - 62 : r.bottom + 10;
+    barra.style.left = izq + "px";
+    barra.style.top = arriba + "px";
+  }
+
+  async function reaccionar(id, emoji) {
+    // se ve al instante; luego se confirma con el servidor
+    const antes = JSON.parse(JSON.stringify((cache.reac || {})[id] || null));
+    const r = Object.assign({ c: {}, q: {}, m: "" }, JSON.parse(JSON.stringify(antes || {})));
+    if (r.m) { r.c[r.m]--; if (!r.c[r.m]) delete r.c[r.m]; r.q[r.m] = (r.q[r.m] || []).filter(n => n !== "Tú"); }
+    if (r.m === emoji) r.m = "";
+    else { r.c[emoji] = (r.c[emoji] || 0) + 1; (r.q[emoji] = r.q[emoji] || []).push("Tú"); r.m = emoji; }
+    cache.reac = cache.reac || {};
+    cache.reac[id] = r;
+    repintarUno(id);
+    try {
+      const x = await api({ action: "reaccionar", id, emoji });
+      if (x.error) throw new Error(x.error);
+      if (x.reac) cache.reac[id] = x.reac; else delete cache.reac[id];
+    } catch (e) {
+      if (antes) cache.reac[id] = antes; else delete cache.reac[id];
+      alert(e.message && e.message !== "Failed to fetch" ? e.message : "No se pudo enviar la reacción. Revisa tu conexión.");
+    }
+    guardar("itma_senales_cache", cache);
+    repintarUno(id);
+  }
+  function repintarUno(id) {
+    const n = document.querySelector('#snFeed .sn-msg[data-id="' + id + '"]');
+    if (n) pintarReac(n, id);
+  }
+
+  // Quién reaccionó (lo ven todos, como en WhatsApp)
+  function verQuien(id) {
+    const r = (cache.reac || {})[id];
+    if (!r) return;
+    if (!hoja) {
+      hoja = el("div", "sn-quien");
+      hoja.addEventListener("click", e => { if (e.target === hoja) hoja.hidden = true; });
+      $("senalesPantalla").appendChild(hoja);
+    }
+    const caja = el("div", "sn-quien-caja");
+    const total = Object.values(r.c).reduce((a, b) => a + b, 0);
+    caja.appendChild(el("h4", "", total + (total === 1 ? " reacción" : " reacciones")));
+    Object.keys(r.q || {}).forEach(e => (r.q[e] || []).forEach(n => {
+      const f = el("div", "sn-quien-fila");
+      f.appendChild(el("span", "", n));
+      f.appendChild(el("span", "sn-quien-e", e));
+      if (n === "Tú") {
+        const q = el("button", "sn-quitar", "Toca para quitar");
+        q.type = "button";
+        q.onclick = () => { hoja.hidden = true; reaccionar(id, e); };
+        f.appendChild(q);
+      }
+      caja.appendChild(f);
+    }));
+    const ok = el("button", "sn-quien-cerrar", "Cerrar");
+    ok.type = "button";
+    ok.onclick = () => { hoja.hidden = true; };
+    caja.appendChild(ok);
+    hoja.replaceChildren(caja);
+    hoja.hidden = false;
   }
 
   // ---------- Pintar ----------
@@ -216,6 +354,12 @@
       if (!r || r.error) return;
       $("snEstado").hidden = true;
       cache.fijado = r.fijado || null;
+      if (Array.isArray(r.emojis) && r.emojis.length) emojis = r.emojis;
+      if (r.reac) {
+        const cambio = JSON.stringify(r.reac) !== JSON.stringify(cache.reac || {});
+        cache.reac = r.reac;
+        if (cambio && abierto) repintarReacciones();
+      }
       if (r.puedeEscribir !== undefined && !!r.puedeEscribir !== puedeEscribir) {
         puedeEscribir = !!r.puedeEscribir;
         pintarCaja();
@@ -232,7 +376,7 @@
       }
       if (r.ultimo < desde) {
         // el historial se reinició en el servidor: se vuelve a cargar completo
-        cache = { ultimo: 0, senales: [], fijado: cache.fijado };
+        cache = { ultimo: 0, senales: [], fijado: cache.fijado, reac: {} };
         cargando = false;
         return actualizar();
       }
@@ -310,6 +454,8 @@
 
   function cerrar(desdeHistorial) {
     if (!abierto) return;
+    cerrarBarra();
+    if (hoja) hoja.hidden = true;
     abierto = false;
     $("senalesPantalla").hidden = true;
     document.body.classList.remove("sn-abierto");
@@ -340,7 +486,7 @@
       cerrar(true);
       clearTimeout(timer);
       // los datos del canal son del alumno que estaba conectado
-      cache = { ultimo: 0, senales: [], fijado: null };
+      cache = { ultimo: 0, senales: [], fijado: null, reac: {} };
       visto = 0;
       try { localStorage.removeItem("itma_senales_cache"); localStorage.removeItem("itma_senales_visto"); } catch (x) {}
       pintarContador();
@@ -361,6 +507,7 @@
     });
     $("snVolver").addEventListener("click", () => cerrar(false));
     $("snNuevas").addEventListener("click", alFinal);
+    $("snFeed").addEventListener("scroll", () => { cerrarBarra(); }, { passive: true });
     $("snFeed").addEventListener("scroll", () => { if (cercaDelFinal()) { pendientes = 0; $("snNuevas").hidden = true; } });
     $("snFijado").addEventListener("click", () => $("snFijado").classList.toggle("abierto"));
     $("snEnviar").addEventListener("click", enviarMensaje);
