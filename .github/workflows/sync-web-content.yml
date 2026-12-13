@@ -33,7 +33,7 @@ jobs:
         run: |
           set -e
           W=/tmp/itma-web
-          for f in app.js styles.css fondo-trading.jpg logo-web.jpg; do
+          for f in app.js styles.css comunidad.js comunidad.css fondo-trading.jpg logo-web.jpg; do
             if [ -f "$W/$f" ]; then
               cp "$W/$f" "www/$f"
             else
@@ -42,7 +42,7 @@ jobs:
           done
           # Versión = commit de la web, para que los teléfonos descarguen los archivos nuevos
           V=$(git -C "$W" rev-parse --short HEAD)
-          sed -i -E "s/(app\.js|styles\.css)\?v=[A-Za-z0-9]+/\1?v=$V/g" www/index.html
+          sed -i -E "s/(app\.js|styles\.css|comunidad\.js|comunidad\.css)\?v=[A-Za-z0-9]+/\1?v=$V/g" www/index.html
           sed -i -E "s/itma-academy-shell-[A-Za-z0-9]+/itma-academy-shell-$V/" www/service-worker.js
 
       - name: Verificar que app.js funcione con el index.html de la app
