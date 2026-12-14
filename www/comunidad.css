@@ -97,3 +97,4 @@ body.com-abierto .com-burbuja, body.sn-abierto .com-burbuja, body.sn-abierto .co
 :root[data-tema="light"] .com-dia { background: #fff; color: #52607a; border-color: #d5deec; }
 :root[data-tema="light"] .com-chip { background: #fff; color: #0d1b34; border-color: #d5deec; }
 @media (prefers-reduced-motion: reduce) { .com-ventana, .com-aviso, .com-menu { animation: none; } }
+.com-ico.apagado { color: #fca5a5; }

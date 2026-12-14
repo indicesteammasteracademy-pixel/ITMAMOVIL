@@ -13,7 +13,7 @@
   const guardarLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const token = () => { try { return localStorage.getItem("itma_token") || ""; } catch (e) { return ""; } };
 
-  let conectado = false, abierto = false, timer = null, cargando = false;
+  let conectado = false, abierto = false, timer = null, cargando = false, abrirAlEntrar = false, noti = true;
   let datos = { ultimo: 0, msgs: [], reac: {} };
   let visto = 0, esAdmin = false, silenciado = false;
   let emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -59,6 +59,7 @@
       '<header class="com-cab">' +
         '<button type="button" class="com-ico" id="comCerrar" aria-label="Cerrar el chat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>' +
         '<div class="com-tit"><b>Comunidad ITMA</b><span>Alumnos y administradores</span></div>' +
+        '<button type="button" class="com-ico" id="comNoti" aria-label="Notificaciones del grupo: activadas" title="Notificaciones del grupo"></button>' +
         '<button type="button" class="com-ico" id="comSil" aria-label="Alumnos silenciados" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg></button>' +
       '</header>' +
       '<div class="com-feed" id="comFeed" aria-live="polite"></div>' +
@@ -92,6 +93,7 @@
     $("comRespX").onclick = () => { respondiendo = null; $("comResp").hidden = true; };
     $("comNuevas").onclick = alFinal;
     $("comSil").onclick = verSilenciados;
+    $("comNoti").onclick = cambiarNoti;
     const t = $("comTexto");
     t.addEventListener("input", () => { t.style.height = ""; t.style.height = Math.min(t.scrollHeight, 110) + "px"; });
     t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); enviar(); } });
@@ -200,6 +202,22 @@
     $("comSilencio").hidden = !silenciado;
     $("comPie").hidden = silenciado;
     $("comSil").hidden = !esAdmin;
+    const b = $("comNoti");
+    b.innerHTML = noti
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 9.6-4.8M18 8c0 7 3 8 3 8H8M3 16s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/></svg>';
+    b.classList.toggle("apagado", !noti);
+    b.setAttribute("aria-label", "Notificaciones del grupo: " + (noti ? "activadas" : "apagadas"));
+  }
+
+  async function cambiarNoti() {
+    const nuevo = !noti;
+    noti = nuevo; pintarEstado();
+    try {
+      const r = await api({ action: "comNotiSet", activar: nuevo });
+      if (r.error) throw new Error(r.error);
+      error(nuevo ? "Te avisaremos de los mensajes nuevos del grupo." : "Ya no te llegarán notificaciones del grupo (las señales siguen llegando).");
+    } catch (e) { noti = !nuevo; pintarEstado(); error("No se pudo cambiar. Revisa tu conexión."); }
   }
 
   // ---------- Fotos ----------
@@ -398,6 +416,7 @@
       const r = await api({ action: "comLista", desde });
       if (!r || r.error) return;
       esAdmin = !!r.admin; silenciado = !!r.silenciado;
+      if (r.noti !== undefined) noti = !!r.noti;
       if (Array.isArray(r.emojis) && r.emojis.length) emojis = r.emojis;
       if (Array.isArray(r.ids)) {
         const vivos = new Set(r.ids);
@@ -464,6 +483,7 @@
         if (!Array.isArray(datos.msgs)) datos = { ultimo: 0, msgs: [], reac: {} };
         visto = Number(leerLS("itma_com_visto", 0)) || 0;
         pintarEstado(); actualizar(); programar();
+        if (abrirAlEntrar || location.hash === "#comunidad") { abrirAlEntrar = false; abrir(); }
       }
     } else {
       conectado = false; cerrar(true); clearTimeout(timer);
@@ -473,4 +493,7 @@
     }
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && conectado) actualizar(); });
+  // Notificaciones (notificaciones.js): llegó un mensaje del grupo o tocaron la notificación
+  document.addEventListener("itma:com-recibido", () => { if (conectado) actualizar(); });
+  document.addEventListener("itma:abrir-comunidad", () => { if (conectado) abrir(); else abrirAlEntrar = true; });
 })();

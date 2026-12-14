@@ -26,7 +26,7 @@ self.addEventListener("notificationclick", event => {
 
 // Caché de la estructura de la app (no guarda respuestas de la API ni de Drive).
 // La sincronización cambia este nombre en cada versión para limpiar la caché anterior.
-const CACHE_NAME = "itma-academy-shell-v13";
+const CACHE_NAME = "itma-academy-shell-f28768b";
 const APP_SHELL = [
   "./",
   "./index.html",
