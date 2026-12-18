@@ -3,20 +3,33 @@
 <head>
 <meta charset="UTF-8">
 <script>try{var t=localStorage.getItem("itma_tema");if(t)document.documentElement.setAttribute("data-tema",t);}catch(e){}</script>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clases · ITMA Academy</title>
-<meta name="description" content="Plataforma de clases de ITMA Academy para alumnos registrados.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101827">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#03060f">
-<link rel="icon" type="image/png" sizes="128x128" href="favicon.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ITMA Academy">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="mobile.css">
+<title>ITMA Academy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Syne:wght@700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=36">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Syne:wght@700;800&family=Carlito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=39">
+<link rel="stylesheet" href="comunidad.css?v=3">
+<link rel="stylesheet" href="mobile-extra.css?v=3">
+<link rel="stylesheet" href="senales.css?v=3">
 </head>
 <body>
 
-<header>
+<header class="itma-header">
+  <button type="button" id="menuAbrir" class="menu-hamburguesa"
+    aria-label="Abrir menú" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+
   <h1>Clases</h1>
   <input id="q" type="search" placeholder="Buscar clases…">
   <div class="acc">
@@ -26,6 +39,68 @@
     <button class="btn peq" id="admin" style="display:none">Acceso profesor</button>
   </div>
 </header>
+
+<!-- Fondo oscuro del menú -->
+<div id="menuFondo" class="menu-fondo"></div>
+
+<!-- Menú lateral -->
+<aside id="menuLateral" class="menu-lateral"
+  aria-hidden="true">
+
+  <div class="menu-cabecera">
+    <div class="menu-logo">ITMA</div>
+    <div>
+      <strong>ITMA Academy</strong>
+      <small>Plataforma educativa</small>
+    </div>
+    <button type="button" id="menuCerrar" class="menu-cerrar"
+      aria-label="Cerrar menú">×</button>
+  </div>
+
+  <div class="menu-perfil">
+    <div class="menu-avatar" id="menuAvatar">👤</div>
+    <div class="menu-datos">
+      <strong id="menuNombre">Estudiante</strong>
+      <small id="menuCorreo">Tu cuenta ITMA</small>
+    </div>
+  </div>
+
+  <div class="menu-separador"></div>
+
+  <p class="menu-etiqueta">MI CUENTA</p>
+
+  <button type="button" id="menuSenales" class="menu-opcion" hidden>
+    <span class="menu-icono">📈</span>
+    <span>Señales en vivo</span>
+    <span id="menuSenalesNum" class="menu-num" hidden>0</span>
+    <span class="menu-flecha">›</span>
+  </button>
+
+  <button type="button" id="menuEditar" class="menu-opcion">
+    <span class="menu-icono">✎</span>
+    <span>Editar mi perfil</span>
+    <span class="menu-flecha">›</span>
+  </button>
+
+  <button type="button" id="menuNotif" class="menu-opcion" hidden>
+    <span class="menu-icono">🔔</span>
+    <span>Notificaciones de señales</span>
+    <small id="menuNotifEstado" class="menu-estado">Activar</small>
+  </button>
+
+  <div class="menu-separador"></div>
+
+  <button type="button" id="menuSalir" class="menu-opcion menu-salir">
+    <span class="menu-icono">↪</span>
+    <span>Cerrar sesión</span>
+  </button>
+
+  <div class="menu-pie">
+    <strong>ITMA Academy</strong>
+    <small>Aprende · Practica · Avanza</small>
+    <small>Aplicación oficial ITMA Academy</small>
+  </div>
+</aside>
 
 <main>
   <div class="panel" id="panel">
@@ -149,10 +224,20 @@
 
 </main>
 
-<div class="login" id="login">
+<div class="login l2 l2m" id="login">
+  <section class="l2-izq" aria-hidden="true">
+    <div class="l2-marca"><img src="logo-web.jpg" alt=""><span>ITMA<b>.</b>academy</span></div>
+    <div class="l2-velas"><i class="s" style="--b:4px;--c:8px;--m:5px;--d:0.00s"></i><i class="s" style="--b:10px;--c:14px;--m:8px;--d:0.06s"></i><i class="s" style="--b:16px;--c:19px;--m:11px;--d:0.12s"></i><i class="b" style="--b:11px;--c:25px;--m:7px;--d:0.18s"></i><i class="s" style="--b:17px;--c:13px;--m:10px;--d:0.24s"></i><i class="s" style="--b:23px;--c:19px;--m:5px;--d:0.30s"></i><i class="s" style="--b:18px;--c:24px;--m:8px;--d:0.36s"></i><i class="b" style="--b:24px;--c:13px;--m:11px;--d:0.42s"></i><i class="s" style="--b:30px;--c:18px;--m:7px;--d:0.48s"></i><i class="s" style="--b:25px;--c:23px;--m:10px;--d:0.54s"></i><i class="s" style="--b:31px;--c:12px;--m:6px;--d:0.60s"></i><i class="b" style="--b:36px;--c:17px;--m:9px;--d:0.66s"></i><i class="s" style="--b:32px;--c:23px;--m:5px;--d:0.72s"></i><i class="s" style="--b:37px;--c:11px;--m:8px;--d:0.78s"></i><i class="s" style="--b:43px;--c:17px;--m:11px;--d:0.84s"></i><i class="b" style="--b:38px;--c:22px;--m:7px;--d:0.90s"></i><i class="s" style="--b:44px;--c:11px;--m:10px;--d:0.96s"></i><i class="s" style="--b:50px;--c:16px;--m:5px;--d:1.02s"></i></div>
+    <div class="l2-texto">
+      <span class="l2-chip"><i></i>Mercado abierto 24/7</span>
+      <h1>Aprende a operar<br><span>índices sintéticos</span></h1>
+    </div>
+    <div class="l2-cinta"><div class="l2-pista"><span><b style="color:#22c7f0">Clases grabadas</b> a tu ritmo</span><span><b style="color:#00e6a0">Señales</b> del bot aquí</span><span><b style="color:#f5b942">Psicotrading</b> y riesgo</span><span><b style="color:#7fe3ff">Comunidad</b> en Telegram</span><span><b style="color:#22c7f0">Clases grabadas</b> a tu ritmo</span><span><b style="color:#00e6a0">Señales</b> del bot aquí</span><span><b style="color:#f5b942">Psicotrading</b> y riesgo</span><span><b style="color:#7fe3ff">Comunidad</b> en Telegram</span></div></div>
+  </section>
+  <section class="l2-der">
   <div class="login-box">
     <div class="lhead">
-      <h2>Bienvenido a ITMA Academy</h2>
+      <h2>Iniciar sesión</h2>
       <p>Ingresa con el correo con el que te registraron y tu contraseña.</p>
     </div>
     <div class="lform" id="lform">
@@ -165,7 +250,8 @@
           <button type="button" id="lver" aria-label="Mostrar u ocultar la contraseña">👁</button>
         </div>
       </label>
-      <button class="btn main" id="lok"><span class="lt">Entrar</span><span class="spin"></span></button>
+      <button class="btn main" id="lok"><span class="lt">Entrar a mis clases →</span><span class="spin"></span></button>
+      <button type="button" class="linkbtn olv-link" id="olvLink">¿Olvidaste tu contraseña?</button>
     </div>
     <div class="cambio-clave" id="primerCambio" style="display:none">
       <label class="campo"><span>Nueva contraseña</span>
@@ -178,19 +264,44 @@
       <button class="btn main" id="guardarClaveInicial" type="button">Guardar contraseña</button>
       <p id="cambioMsg" role="status" aria-live="polite"></p>
     </div>
+    <div class="cambio-clave" id="olvido" style="display:none">
+      <div class="olv-paso" id="olvPaso1">
+        <label class="campo"><span>Correo</span>
+          <input type="text" id="olvEmail" placeholder="tucorreo@gmail.com" autocomplete="email" autocapitalize="none" inputmode="email">
+        </label>
+        <button class="btn main" id="olvEnviar" type="button">Enviarme un código</button>
+      </div>
+      <div class="olv-paso" id="olvPaso2" style="display:none">
+        <label class="campo"><span>Código de 6 números</span>
+          <input type="text" id="olvCodigo" placeholder="123456" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        </label>
+        <label class="campo"><span>Nueva contraseña</span>
+          <input type="password" id="olvNueva" placeholder="Mínimo 12 caracteres" autocomplete="new-password">
+        </label>
+        <label class="campo"><span>Confirmar contraseña</span>
+          <input type="password" id="olvConfirmar" placeholder="Repite tu contraseña" autocomplete="new-password">
+        </label>
+        <p class="cambio-ayuda">Debe incluir mayúscula, minúscula, número y carácter especial.</p>
+        <button class="btn main" id="olvGuardar" type="button">Cambiar contraseña y entrar</button>
+        <button type="button" class="linkbtn" id="olvReenviar">¿No te llegó? Enviar otro código</button>
+      </div>
+      <p id="olvMsg" role="status" aria-live="polite"></p>
+      <button type="button" class="linkbtn olv-volver" id="olvVolver">← Volver a iniciar sesión</button>
+    </div>
     <p id="lerr"></p>
     <div class="lpie">
-      <span>Solo tendrás que hacerlo una vez en este dispositivo.</span>
+      <span>Solo tendrás que hacerlo una vez en este celular.</span>
       <button type="button" class="linkbtn" id="lprof" style="display:none">Soy profesor</button>
     </div>
   </div>
+  </section>
 </div>
 
 <div class="pmodal" id="perfil">
   <div class="pbox">
     <h2>Mis datos</h2>
     <div class="pfoto">
-      <span class="avatar grande" id="pf-avatar"></span>
+      <span class="avatar grande pf-avatar" id="pf-avatar"></span>
       <div class="pfbtn">
         <button class="btn small" id="pf-cambiar" type="button">Cambiar foto</button>
         <button class="btn small" id="pf-quitar" type="button">Quitar foto</button>
@@ -222,6 +333,38 @@
   </div>
 </div>
 
-<script src="app.js?v=25"></script>
+<!-- Chat de señales del bot (senales.js) -->
+<section id="senalesPantalla" class="sn" hidden aria-label="Señales en vivo">
+  <div class="sn-top">
+    <button type="button" id="snVolver" class="sn-back" aria-label="Volver">‹</button>
+    <div class="sn-av" role="img" aria-label="ITMA Bot"></div>
+    <div class="sn-tt"><b>Señales ITMA</b><span><i class="sn-dot"></i>Bot en vivo · hora de Colombia</span></div>
+  </div>
+  <button type="button" id="snFijado" class="sn-pin" hidden>
+    <i></i>
+    <span class="sn-pin-txt"><small>Mensaje fijado</small><span id="snFijadoTexto"></span></span>
+    <span aria-hidden="true">📌</span>
+  </button>
+  <div id="snEstado" class="sn-estado" hidden>Sin conexión: mostrando las últimas señales guardadas.</div>
+  <div id="snFeed" class="sn-feed" aria-live="polite"></div>
+  <button type="button" id="snNuevas" class="sn-nuevas" hidden>↓ 1 nueva</button>
+  <div class="sn-foot">
+    <span id="snSoloLectura">🔒 Solo los administradores publican en este canal</span>
+    <div id="snEscribir" class="sn-escribir" hidden>
+      <textarea id="snTexto" rows="1" maxlength="1000" placeholder="Escribe a todos los alumnos…" aria-label="Mensaje para el canal"></textarea>
+      <button type="button" id="snEnviar" class="sn-enviar" aria-label="Enviar">➤</button>
+    </div>
+    <small id="snAviso" class="sn-aviso" aria-live="polite"></small>
+  </div>
+</section>
+
+<script>window.ITMA_MOBILE_APP = true;</script>
+<script src="comunidad.js?v=3"></script>
+<script src="app.js?v=27"></script>
+<script src="mobile-mode.js?v=2"></script>
+<script src="firebase-config.js?v=2"></script>
+<script src="notificaciones.js?v=4"></script>
+<script src="senales.js?v=3"></script>
+<script src="menu-movil.js?v=1"></script>
 </body>
 </html>
